@@ -1,4 +1,5 @@
 ﻿
+using Spiek.UI;
 using System.Diagnostics;
 
 namespace Spiek.Devices
@@ -28,12 +29,12 @@ namespace Spiek.Devices
             SetDeviceState(DeviceState.Connected);
         }
 
-        public override int GetBatteryLevel()
+        public async override Task<int> GetBatteryLevel()
         {
-            return 69;
+            return 10;
         }
 
-        public override string GetDeviceSerial()
+        public async override Task<string> GetDeviceSerial()
         {
             return "DUMMY";
         }
@@ -44,12 +45,12 @@ namespace Spiek.Devices
                    !castingProcess.HasExited;
         }
 
-        public override bool IsScreenEnabled()
+        public async override Task<bool> IsScreenEnabled()
         {
             return displayEnabled;
         }
 
-        public override void PowerDown()
+        public async override Task PowerDown()
         {
             displayEnabled = false;
             StopVideoStream();
@@ -81,6 +82,7 @@ namespace Spiek.Devices
             }
 
             RunCastStarted(castingProcess);
+            MainForm.GetInstance().FocusOverlay();
         }
 
         public override void StopVideoStream()

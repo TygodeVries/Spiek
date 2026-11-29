@@ -63,7 +63,7 @@ namespace Spiek.Utils
 
             var targetPath = Path.Combine(
                 Settings.Instance.DropboxPath,
-                quest.GetDeviceInfo().Name,
+                (await quest.GetDeviceInfo()).Name,
                 folderName);
 
             CopyDirectoryRecursively(localPath, targetPath);

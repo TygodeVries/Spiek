@@ -16,7 +16,8 @@ namespace Spiek.UI
         public OverlayWindow Overlay { get; private set; }
         private List<Headset> devices = new List<Headset>();
         private Form form;
-
+        private FormWindowState previousState;
+        private Rectangle previousBounds;
         public MainForm()
         {
             instance = this;
@@ -49,32 +50,51 @@ namespace Spiek.UI
                 }
             };
 
-            bool fullscreen = false;
-
             form.KeyPreview = true;
 
-            form.KeyDown += (_, e) =>
-            {
-                if (e.KeyCode == Keys.F11)
-                {
-                    fullscreen = !fullscreen;
+            form.KeyDown += OnKeyPress;
 
-                    if (fullscreen)
-                    {
-                        form.FormBorderStyle = FormBorderStyle.None;
-                        form.WindowState = FormWindowState.Maximized;
-                    }
-                    else
-                    {
-                        form.FormBorderStyle = FormBorderStyle.Sizable;
-                        form.WindowState = FormWindowState.Normal;
-                    }
-                }
-            };
 
             searchingBox = new Searching();
 
             Application.Run(form);
+        }
+
+        private bool fullscreen = false;
+
+        public void OnKeyPress(object? sender, KeyEventArgs e)
+        {
+
+            if (e.KeyCode == Keys.F)
+            {
+                fullscreen = !fullscreen;
+
+                if (fullscreen)
+                {
+                    // Pick the screen before changing the window.
+                    Rectangle screenBounds = Screen.FromControl(form).Bounds;
+
+                    previousState = form.WindowState;
+                    form.WindowState = FormWindowState.Normal; // a maximized window won't resize properly
+                    previousBounds = form.Bounds;
+
+                    toolStrip.Visible = false;
+                    form.FormBorderStyle = FormBorderStyle.None;
+                    form.Bounds = screenBounds; // includes the taskbar area
+                }
+                else
+                {
+                    form.FormBorderStyle = FormBorderStyle.Sizable;
+                    form.Bounds = previousBounds;
+                    form.WindowState = previousState; // maximized again if it was before
+                    toolStrip.Visible = true;
+                }
+
+                RecalculateLayout();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+
         }
 
         public void Invoke(Action action)
@@ -98,6 +118,7 @@ namespace Spiek.UI
             WindowsApi.SetWindowLong(h, WindowsApi.GWL_STYLE, newStyle);
 
             overlayWindow.Show();
+            Overlay.KeyDown += OnKeyPress;
         }
 
         private static System.Windows.Forms.Timer? updateTimer;
@@ -130,9 +151,11 @@ namespace Spiek.UI
             return SelectedWindow?.Device;
         }
 
+        private ToolStrip toolStrip;
+
         public void Setup()
         {
-            var toolStrip = new ToolStrip
+            toolStrip = new ToolStrip
             {
                 ShowItemToolTips = false,
                 CanOverflow = false,
@@ -157,13 +180,13 @@ namespace Spiek.UI
             List<string>? devices = MetaQuestUtilities.GetMetaQuestUsbDevices();
             if (devices == null)
             {
-                ErrorAlert("Could not get list of devices. adb might not have been found.");
+                DialogManager.DIALOG_Error("Could not get list of devices. adb might not have been found.");
                 return;
             }
 
             if (devices.Count == 0)
             {
-                InfoAlert("No devices are attached, or they could not be reached.\nTry plugging the device out and in.");
+                DialogManager.DIALOG_Error("No devices are attached, or they could not be reached.\nTry plugging the device out and in.");
                 return;
             }
 
@@ -182,7 +205,7 @@ namespace Spiek.UI
         }
 
 
-        private Searching searchingBox;
+        public Searching searchingBox;
         public void ShowSearching()
         {
             form.Invoke(() =>
@@ -194,30 +217,36 @@ namespace Spiek.UI
         public static event Action<Headset>? OnDeviceAdded;
         public void AddDevice(Headset vrDevice)
         {
-            foreach (Headset other in devices)
+            lock (devices)
             {
-                if (other == null)
-                    continue;
-
-                if (other is MetaQuest quest1 && vrDevice is MetaQuest quest2)
+                foreach (Headset other in devices)
                 {
-                    if (quest1.Serial != null && quest2.Serial != null && quest1.Serial == quest2.Serial)
+                    if (other == null)
+                        continue;
+
+                    if (other is MetaQuest quest1 && vrDevice is MetaQuest quest2)
                     {
-                        Console.WriteLine("[WARN] Device already connected (Same Serial)");
-                        return;
+                        if (quest1.Serial != null && quest2.Serial != null && quest1.Serial == quest2.Serial)
+                        {
+                            Console.WriteLine("[WARN] Device already connected (Same Serial)");
+                            return;
+                        }
+                    }
+
+                    if (other.GetUniqueAddress() == vrDevice.GetUniqueAddress())
+                    {
+                        Console.WriteLine("[WARN] Device already connected (Same Address)");
+                        if (vrDevice.State == DeviceState.Disconnected)
+                            devices.Remove(vrDevice);
+                        else
+                            return;
                     }
                 }
 
-                if (other.GetUniqueAddress() == vrDevice.GetUniqueAddress())
-                {
-                    Console.WriteLine("[WARN] Device already connected (Same Address)");
-                    return;
-                }
+                // Device connection can happen outside UI thread
+                if (vrDevice.State != DeviceState.Connected)
+                    vrDevice.Connect();
             }
-
-            // Device connection can happen outside UI thread
-            if (vrDevice.State != DeviceState.Connected)
-                vrDevice.Connect();
 
             OnDeviceAdded?.Invoke(vrDevice);
 
@@ -234,36 +263,40 @@ namespace Spiek.UI
 
         private void AddDeviceWindow(Headset vrDevice)
         {
-            devices.Add(vrDevice);
 
-            DeviceWindow deviceWindow = new DeviceWindow(vrDevice);
-            DeviceWindows.Add(deviceWindow);
-
-            form.Controls.Add(deviceWindow);
-
-            deviceWindow.BringToFront();
-            deviceWindow.Show();
-
-            RecalculateLayout();
-            deviceWindow.ApplyVisualFormat();
-
-            vrDevice.OnDisconnect += () =>
+            lock (DeviceWindows)
             {
-                form.Invoke(() =>
+                devices.Add(vrDevice);
+
+                DeviceWindow deviceWindow = new DeviceWindow(vrDevice);
+
+                DeviceWindows.Add(deviceWindow);
+
+                form.Controls.Add(deviceWindow);
+
+                deviceWindow.BringToFront();
+                deviceWindow.Show();
+
+                RecalculateLayout();
+                deviceWindow.ApplyVisualFormat();
+
+                vrDevice.OnDisconnect += () =>
                 {
-                    ErrorAlert("A device has disconnected.");
-                    DeviceWindows.Remove(deviceWindow);
-                    devices.Remove(vrDevice);
+                    form.Invoke(() =>
+                    {
+                        DeviceWindows.Remove(deviceWindow);
+                        devices.Remove(vrDevice);
 
-                    deviceWindow.Close();
-                });
-            };
+                        deviceWindow.Close();
+                    });
+                };
 
-            if (DeviceWindows.Count != devices.Count)
-            {
-                // Double cast detected
-                Console.WriteLine("Detected Double cast!");
-                ResetAndRecover();
+                if (DeviceWindows.Count != devices.Count)
+                {
+                    // Double cast detected
+                    Console.WriteLine("Detected Double cast!");
+                    ResetAndRecover();
+                }
             }
         }
 
@@ -278,12 +311,15 @@ namespace Spiek.UI
 
             Thread.Sleep(100);
 
-            foreach (DeviceWindow window in DeviceWindows)
+            lock (DeviceWindows)
             {
-                window.Close();
-            }
+                foreach (DeviceWindow window in DeviceWindows)
+                {
+                    window.Close();
+                }
 
-            DeviceWindows.Clear();
+                DeviceWindows.Clear();
+            }
         }
 
         public DeviceWindow? SelectedWindow { get; private set; }
@@ -297,6 +333,13 @@ namespace Spiek.UI
 
             RecalculateLayout();
         }
+
+        public void FocusOverlay()
+        {
+            Overlay.BringToFront();
+            Overlay.Focus();
+        }
+
 
         public DeviceWindow? GetDeviceWindowAt(Vector2 mouse)
         {
@@ -324,104 +367,119 @@ namespace Spiek.UI
 
             form.Invoke(() =>
             {
-                if (Overlay != null)
+                lock (DeviceWindows)
                 {
-                    Overlay.Size = form.Size;
-                    Overlay.Location = form.Location;
-                }
-
-                int offset = 50;
-
-                Size size = form.ClientSize - new Size(0, offset);
-
-                form.BackColor = Color.Black;
-
-                // Only casting devices participate in the layout.
-                var activeWindows = DeviceWindows
-                    .Where(window => window.IsCasting())
-                    .ToList();
-
-                // Keep all parent controls alive and visible.
-                foreach (DeviceWindow window in DeviceWindows)
-                {
-                    window.Visible = true;
-
-                    if (!activeWindows.Contains(window))
+                    if (Overlay != null)
                     {
-                        window.Move(0, 0, 0, 0);
+                        Overlay.Size = form.Size;
+                        Overlay.Location = form.Location;
                     }
-                }
 
-                if (activeWindows.Count == 0)
-                {
-                    form.Refresh();
-                    return;
-                }
+                    int offset = 0; // For titlebar
+                    if (toolStrip != null && toolStrip.Visible)
+                    {
+                        offset = 30;
+                    }
 
-                int count = activeWindows.Count;
+                    Size size = form.ClientSize - new Size(0, offset);
 
-                int cols = SelectedWindow != null &&
-                           activeWindows.Contains(SelectedWindow)
-                    ? 1
-                    : (int)Math.Ceiling(Math.Sqrt(count));
-
-                int rows = SelectedWindow != null &&
-                           activeWindows.Contains(SelectedWindow)
-                    ? 1
-                    : (int)Math.Ceiling((double)count / cols);
-
-                if (SelectedWindow != null &&
-                    activeWindows.Contains(SelectedWindow))
-                {
-                    float selectedWidth = size.Width * 0.8f;
-                    float sideWidth = size.Width - selectedWidth;
-
-                    SelectedWindow.Move(
-                        0, offset,
-                        (int)selectedWidth,
-                        size.Height
-                    );
-
-                    var others = activeWindows
-                        .Where(x => x != SelectedWindow)
+                    // Only casting devices participate in the layout.
+                    var activeWindows = DeviceWindows
+                        .Where(window => window.IsCasting())
                         .ToList();
 
-                    for (int i = 0; i < others.Count; i++)
+                    // Keep all parent controls alive and visible.
+                    foreach (DeviceWindow window in DeviceWindows)
                     {
-                        float height = (float)size.Height /
-                                       others.Count;
+                        window.Visible = true;
 
-                        others[i].Move(
-                            (int)selectedWidth,
-                            (int)(i * height) + offset,
-                            (int)sideWidth,
-                            (int)height
-                        );
+                        if (!activeWindows.Contains(window))
+                        {
+                            window.Move(0, 0, 0, 0);
+                        }
                     }
-                }
-                else
-                {
-                    float cellWidth = (float)size.Width / cols;
-                    float cellHeight = (float)size.Height / rows;
 
-                    for (int i = 0; i < count; i++)
+                    // Aspect ratio (width / height) of each window, 16:9 if not known yet.
+                    var aspects = activeWindows.Select(window =>
                     {
-                        int row = i / cols;
-                        int col = i % cols;
+                        if (window.Device is MetaQuest quest &&
+                            quest.lastVideoSize is { } video &&
+                            video.width > 0 && video.height > 0)
+                        {
+                            return (double)video.width / video.height;
+                        }
 
-                        activeWindows[i].Move(
-                            (int)(col * cellWidth),
-                            (int)(row * cellHeight) + offset,
-                            (int)cellWidth,
-                            (int)cellHeight
-                        );
+                        return 16.0 / 9.0;
+                    }).ToList();
+
+                    // Find the number of windows per row that gives the largest windows.
+                    int perRow = 1;
+                    int height = 0;
+
+                    for (int count = 1; count <= aspects.Count; count++)
+                    {
+                        int rowCount = (aspects.Count + count - 1) / count;
+                        double widestRow = aspects.Chunk(count).Max(row => row.Sum());
+                        int candidate = (int)Math.Min(size.Height / rowCount, size.Width / widestRow);
+
+                        if (candidate > height)
+                        {
+                            height = candidate;
+                            perRow = count;
+                        }
                     }
-                }
 
-                form.Refresh();
+                    // Place the windows edge to edge and give the leftover space to searchingBox.
+                    var rows = aspects.Chunk(perRow).ToList();
+                    int groupWidth = rows.Count == 0 ? 0 : (int)Math.Ceiling(rows.Max(row => row.Sum()) * height);
+                    int groupHeight = rows.Count * height;
+
+                    // Use whichever free strip is larger: right of the windows or below them.
+                    int freeWidth = size.Width - groupWidth;
+                    int freeHeight = size.Height - groupHeight;
+                    bool searchOnRight = (long)freeWidth * size.Height >= (long)freeHeight * size.Width;
+
+                    // Push the windows to one side so the free space is in one piece.
+                    int startX = searchOnRight ? 0 : freeWidth / 2;
+                    int y = offset + (searchOnRight ? freeHeight / 2 : 0);
+                    int index = 0;
+
+                    foreach (var row in rows)
+                    {
+                        double x = startX + ((groupWidth - (row.Sum() * height)) / 2);
+
+                        foreach (double aspect in row)
+                        {
+                            int left = (int)Math.Round(x);
+                            x += aspect * height;
+                            int right = (int)Math.Round(x);
+
+                            DeviceWindow window = activeWindows[index++];
+                            window.Move(left, y, right - left, height);
+                            window.BringToFront(); // Stay above the inactive windows
+                        }
+
+                        y += height;
+                    }
+
+                    Rectangle searchArea = searchOnRight
+                        ? new Rectangle(groupWidth, offset, freeWidth, size.Height)
+                        : new Rectangle(0, offset + groupHeight, size.Width, freeHeight);
+
+                    // With device windows present, hide the box if there is no usable room for it.
+                    const int minSearchSize = 150;
+                    searchingBox.Visible = activeWindows.Count == 0 ||
+                        (searchArea.Width >= minSearchSize && searchArea.Height >= minSearchSize);
+
+                    if (searchingBox.Visible)
+                    {
+                        searchingBox.SetBounds(searchArea.X, searchArea.Y, searchArea.Width, searchArea.Height);
+                    }
+
+                    form.Refresh();
+                }
             });
         }
-
 
         public Vector4 GetWindowRect(int index)
         {

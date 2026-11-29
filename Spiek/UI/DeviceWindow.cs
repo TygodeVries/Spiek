@@ -1,5 +1,6 @@
 ﻿
 using Spiek.Devices;
+using Spiek.Utils;
 using System.Diagnostics;
 
 namespace Spiek.UI;
@@ -32,10 +33,12 @@ public class DeviceWindow : Control
             {
                 if (BatteryLabel == null)
                 {
+                    Task<DeviceInfo> info = device.GetDeviceInfo();
+                    info.Wait();
                     BatteryLabel = new RoundedLabel
                     {
                         Text = "??%",
-                        ChipColor = ColorTranslator.FromHtml(device.GetDeviceInfo().HexColor),
+                        ChipColor = ColorTranslator.FromHtml(info.Result.HexColor),
                         ForeColor = Color.White,
                         Font = new Font("Segoe UI", 30f),
                         AutoSize = true,
@@ -182,11 +185,11 @@ public class DeviceWindow : Control
         });
     }
 
-    private void Tick(object? sender, EventArgs e)
+    private async void Tick(object? sender, EventArgs e)
     {
         Console.WriteLine($"Wakness: {Device.IsScreenEnabled()}");
 
-        if (Device.IsScreenEnabled())
+        if (await Device.IsScreenEnabled())
         {
             if (!Device.IsCasting())
                 Device.StartVideoStream();
@@ -208,8 +211,11 @@ public class DeviceWindow : Control
 
         if (BatteryLabel != null)
         {
-            BatteryLabel.Text = $"{Device.GetBatteryLevel()}%";
-            BatteryLabel.Visible = casting;
+            if (Device.State == DeviceState.Connected)
+            {
+                BatteryLabel.Text = $"{Device.GetBatteryLevel()}%";
+                BatteryLabel.Visible = casting;
+            }
         }
     }
 

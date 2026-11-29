@@ -24,11 +24,11 @@ public abstract class Headset
         OnCastStarted?.Invoke(process);
     }
 
-    public abstract string GetDeviceSerial();
+    public abstract Task<string> GetDeviceSerial();
     public abstract void Connect();
     public abstract void StartVideoStream();
-    public abstract bool IsScreenEnabled();
-    public abstract void PowerDown();
+    public abstract Task<bool> IsScreenEnabled();
+    public abstract Task PowerDown();
 
     public event Action? OnDisconnect;
 
@@ -41,20 +41,22 @@ public abstract class Headset
         OnDisconnect?.Invoke();
     }
 
-    public abstract int GetBatteryLevel();
+    public abstract Task<int> GetBatteryLevel();
 
-    public DeviceInfo GetDeviceInfo()
+    public async Task<DeviceInfo> GetDeviceInfo()
     {
+        string serial = await GetDeviceSerial();
+
         DeviceInfo? info = Settings.Instance.Devices.FirstOrDefault((o) =>
         {
-            return o.DeviceId == GetDeviceSerial();
+            return o.DeviceId == serial;
         });
 
         if (info == null)
         {
             info = new DeviceInfo()
             {
-                DeviceId = GetDeviceSerial(),
+                DeviceId = serial,
                 HexColor = "#FF0000",
                 Name = "Unnamed"
             };

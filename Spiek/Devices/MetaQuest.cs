@@ -1,4 +1,5 @@
 ﻿using Spiek.UI;
+using Spiek.UI.Update;
 using Spiek.Utils;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
@@ -147,18 +148,12 @@ public class MetaQuest : Headset
             return;
         }
 
-        Log("Error caused by: Adb refused by headset, required to re-pair");
+        Log("Error caused by: Adb refused by headset.");
 
-        if (MainForm.GetInstance().AlertConfirm("The headset did not accept the connection, do you want to pair again?"))
-        {
-            MetaQuestUtilities.PairMetaQuest();
-        }
-        else
-        {
-            Log("Re-pair skipped.");
-        }
+        MainForm.GetInstance().searchingBox.ShowError(this, Theme.ErrorCable, "USB Connection Required", "Connect to this device via USB");
     }
 
+    public (int x, int y, int width, int height)? lastVideoSize;
     private bool isStartingVideoStream = false;
     private readonly object videoStreamThreadLock = new object();
     public override void StartVideoStream()
@@ -174,7 +169,7 @@ public class MetaQuest : Headset
             isStartingVideoStream = true;
         }
 
-        Thread thr = new Thread(() =>
+        Thread thr = new Thread(async () =>
         {
             Process? prc = null;
 
@@ -186,7 +181,7 @@ public class MetaQuest : Headset
                     return;
                 }
 
-                int battery = GetBatteryLevel();
+                int battery = await GetBatteryLevel();
 
                 if (battery != -1 && battery <= 20)
                 {
@@ -198,8 +193,7 @@ public class MetaQuest : Headset
 
                 if (size == null)
                 {
-                    MainForm.GetInstance().InfoAlert(
-                        "Could not obtain display resolution required for casting.");
+                    Log("Could not obtain display resolution required for casting.");
 
                     size = (0, 0, 1000, 500);
                 }
@@ -267,7 +261,7 @@ public class MetaQuest : Headset
                 }
 
                 Log("Streaming Window Found!");
-
+                lastVideoSize = GetVideoCrop();
                 RunCastStarted(cast);
             }
             catch (Exception e)
@@ -333,39 +327,18 @@ public class MetaQuest : Headset
     {
         if (State != DeviceState.Connected)
         {
+            System.Diagnostics.StackTrace t = new System.Diagnostics.StackTrace();
+            File.WriteAllText("stack.txt", t.ToString());
             Console.WriteLine("The device has to be connected.");
             Console.WriteLine(msg);
 
             Disconnect();
+
             return true;
         }
 
+
         return false;
-    }
-
-    public string? SendCommand(string command, bool bypassConnection = false, bool dontDisconnectIfIncorrect = false)
-    {
-        if (!bypassConnection)
-            ErrorIfNotConnected("Can not send commands to this device if its not connected.");
-
-        (string msg, bool success) = Command.Run("adb", $"-s {GetUniqueAddress()} {command}");
-        lastCommandSuccess = success;
-
-        if (!success && !dontDisconnectIfIncorrect)
-        {
-            Disconnect();
-            return null;
-        }
-
-        return msg;
-    }
-
-    public (string msg, bool success) SendCommand(string command, int i = 0)
-    {
-        (string msg, bool success) = Command.Run("adb", $"-s {GetUniqueAddress()} {command}");
-        lastCommandSuccess = success;
-
-        return (msg, success);
     }
 
     public async Task<string?> SendCommandAsync(string command, bool bypassConnection = false, bool dontDisconnectIfIncorrect = false)
@@ -385,15 +358,23 @@ public class MetaQuest : Headset
         return msg;
     }
 
+    public (string msg, bool success) SendCommand(string command, int i = 0)
+    {
+        (string msg, bool success) = Command.Run("adb", $"-s {GetUniqueAddress()} {command}");
+        lastCommandSuccess = success;
+
+        return (msg, success);
+    }
+
     private bool lastCommandSuccess = false;
     internal bool IsLastCommandSuccess()
     {
         return lastCommandSuccess;
     }
 
-    public override int GetBatteryLevel()
+    public override async Task<int> GetBatteryLevel()
     {
-        string? result = SendCommand("shell dumpsys battery", false);
+        string? result = await SendCommandAsync("shell dumpsys battery", false);
         if (result == null)
             return -1;
 
@@ -417,6 +398,7 @@ public class MetaQuest : Headset
             return null;
         }
 
+
         foreach (string line in msg.Split("\n"))
         {
             if (line.Trim().StartsWith("--display-id=0"))
@@ -431,28 +413,21 @@ public class MetaQuest : Headset
                 int displayWidth = int.Parse(match.Groups[1].Value);
                 int displayHeight = int.Parse(match.Groups[2].Value);
 
-                // One eye = half the display width.
-                int eyeWidth = displayWidth / 2;
+                int marginX = displayWidth / 20;
+                int marginY = displayHeight / 10;
 
-                // Calculate the height required to maintain 16:9.
-                int cropHeight = (int)Math.Round(eyeWidth * 9.0 / 16.0);
+                int xOffset = -(displayWidth / 40);
 
-                // Center vertically.
-                int cropY = (displayHeight - cropHeight) / 2;
-
-                // Assuming the left eye.
-                int cropX = 0;
-
-                return (cropX, cropY, eyeWidth, cropHeight);
+                return (marginX + xOffset, marginY, (displayWidth / 2) - (marginX * 2) + xOffset, displayHeight - (marginY * 2));
             }
         }
 
         return null;
     }
 
-    public override bool IsScreenEnabled()
+    public override async Task<bool> IsScreenEnabled()
     {
-        string? result = SendCommand("shell dumpsys power", false);
+        string? result = await SendCommandAsync("shell dumpsys power", false);
         if (result == null)
             return false;
 
@@ -464,20 +439,20 @@ public class MetaQuest : Headset
 
     }
 
-    public override string GetDeviceSerial()
+    public async override Task<string> GetDeviceSerial()
     {
-        string? result = SendCommand("shell getprop ro.serialno", false);
+        string? result = await SendCommandAsync("shell getprop ro.serialno", false);
 
         if (!string.IsNullOrWhiteSpace(result))
             return result.Trim();
 
-        result = SendCommand("shell getprop ro.boot.serialno", false);
+        result = await SendCommandAsync("shell getprop ro.boot.serialno", false);
 
         return result?.Trim() ?? string.Empty;
     }
 
-    public override void PowerDown()
+    public async override Task PowerDown()
     {
-        SendCommand("shell reboot -p", false);
+        _ = SendCommandAsync("shell reboot -p", false);
     }
 }

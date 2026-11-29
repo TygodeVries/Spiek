@@ -1,5 +1,6 @@
 ﻿using Spiek.Devices;
 using Spiek.UI;
+using Spiek.UI.Update;
 using System.Diagnostics;
 
 namespace Spiek.Utils
@@ -11,13 +12,19 @@ namespace Spiek.Utils
             AddOption(toolStrip, "Connect/Meta Quest/Connect via USB", () => MainForm.GetInstance().ManualUsbConnect());
             AddOption(toolStrip, "Connect/Meta Quest/Connect via IP", () => MainForm.GetInstance().ManualIpConnect());
             AddOption(toolStrip, "Connect/Meta Quest/Ping on Network", () => ManualBroadcast());
-            AddOption(toolStrip, "Connect/Testing/Add Dummy Device", () => MainForm.GetInstance().AddDummyDevice());
+            AddOption(toolStrip, "Connect/Debug/Dummy", () => MainForm.GetInstance().AddDummyDevice());
+
+            AddOption(toolStrip, "Actions/Debug/Dialogs/Connect Headset", () => DialogManager.DIALOG_ConnectHeadset());
+            AddOption(toolStrip, "Actions/Debug/Dialogs/No Permission", () => DialogManager.DIALOG_NoPermission());
+
+
 
             AddOption(toolStrip, "Actions/Power/Power-off All Devices", () => PoweroffAll());
             AddOption(toolStrip, "Actions/Power/Power-off Selected Device", () => PoweroffSelected());
+
             AddOption(toolStrip, "Actions/Spiek/Install", () => MetaQuestUtilities.PatchUsbMetaQuest());
-            AddOption(toolStrip, "Actions/Spiek/Input Pairing Code", () => MetaQuestUtilities.PairMetaQuest());
             AddOption(toolStrip, "Actions/Settings/Change Selected Device Settings", () => ChangeSettings());
+
             AddOption(toolStrip, "Actions/Fix/Restart Casting", () => RestartCast());
             AddOption(toolStrip, "Actions/Fix/Restart Spiek", () => RestartSpiek());
 
@@ -61,7 +68,7 @@ namespace Spiek.Utils
             }
         }
 
-        private static void ChangeSettings()
+        private async static Task ChangeSettings()
         {
             Headset? device = MainForm.GetInstance().GetSelectedDevice();
 
@@ -71,13 +78,15 @@ namespace Spiek.Utils
                 return;
             }
 
-            DeviceInfoSetting deviceInfoSetting = new DeviceInfoSetting(device.GetDeviceInfo());
+            DeviceInfoSetting deviceInfoSetting = new DeviceInfoSetting(await device.GetDeviceInfo());
 
-            deviceInfoSetting.OnSave += () =>
+            deviceInfoSetting.OnSave += async () =>
             {
+                string serial = await device.GetDeviceSerial();
+
                 Settings.Instance.Devices.RemoveAll((o) =>
                 {
-                    return o.DeviceId == device.GetDeviceSerial();
+                    return o.DeviceId == serial;
                 });
 
                 Settings.Instance.Devices.Add(deviceInfoSetting.GetInfo());
@@ -122,7 +131,6 @@ namespace Spiek.Utils
                     quest,
                     "sdcard/Android/Data/com.sculptrvrinc.sculptrvrapp/files/FBXExports");
                 mainForm.HideLoading();
-                mainForm.InfoAlert("Files have moved to Dropbox!");
             }
             catch (Exception ex)
             {

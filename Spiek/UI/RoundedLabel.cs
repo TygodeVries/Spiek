@@ -1,127 +1,190 @@
-﻿
+﻿using Spiek.UI.Update;
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 
 public class RoundedLabel : Label
 {
-    public Color ChipColor { get; set; } = Color.FromArgb(75, 105, 155);
+    private const float Edge = 2f;         // room around the cloud
+    private const float Drift = 0.035f;    // movement, as a fraction of the cloud size
 
-    public float CornerHighlight { get; set; } = 0.22f;
+    // Four bubbles around the center: offset X, offset Y and radius (fractions of the cloud size).
+    private static readonly (float X, float Y, float R)[] Bubbles =
+    {
+        (-0.17f, 0.03f, 0.29f), // left
+        (0.00f, -0.14f, 0.31f), // top
+        (0.17f, 0.02f, 0.29f),  // right
+        (0.00f, 0.14f, 0.30f)   // bottom
+    };
+
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly System.Windows.Forms.Timer timer =
+        new System.Windows.Forms.Timer { Interval = 33 }; // about 30 frames per second
+
+    private Color chipColor = Color.FromArgb(75, 105, 155);
+
+    public Color ChipColor
+    {
+        get => chipColor;
+        set { chipColor = value; Invalidate(); }
+    }
 
     public RoundedLabel()
     {
         BackColor = Color.Transparent;
         ForeColor = Color.White;
+        Font = Theme.Font;
+        BorderStyle = BorderStyle.None;
         TextAlign = ContentAlignment.MiddleCenter;
 
-        AutoSize = false;
+        AutoSize = false; // the text shrinks to fit the cloud
         DoubleBuffered = true;
-        Padding = new Padding(12, 4, 12, 4);
-        MinimumSize = new Size(48, 30);
+        ResizeRedraw = true;
+        MinimumSize = new Size(64, 64);
+        Size = new Size(80, 80);
+
+        timer.Tick += (_, _) =>
+        {
+            if (Visible)
+                Invalidate();
+        };
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+
+        if (!DesignMode) // keep the Designer still
+            timer.Start();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        timer.Stop();
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            timer.Dispose();
+
+        base.Dispose(disposing);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        // A TransparencyKey window can't show partly transparent pixels: smoothed
+        // edges blend with the key color and leave a fringe. Use hard edges there.
+        Form form = FindForm();
+        bool colorKeyed = form != null && !form.TransparencyKey.IsEmpty;
+
+        e.Graphics.SmoothingMode = colorKeyed ? SmoothingMode.None : SmoothingMode.AntiAlias;
         e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        e.Graphics.TextRenderingHint = colorKeyed
+            ? TextRenderingHint.SingleBitPerPixelGridFit
+            : TextRenderingHint.AntiAliasGridFit;
 
-        float inset = 2f;
+        var area = new RectangleF(Edge, Edge, Width - (Edge * 2), Height - (Edge * 2));
 
-        var rect = new RectangleF(
-            inset,
-            inset,
-            Width - (inset * 2) - 1,
-            Height - (inset * 2) - 1
-        );
-
-        if (rect.Width <= 0 || rect.Height <= 0)
+        if (area.Width <= 0 || area.Height <= 0)
             return;
 
-        using var path = CreatePillPath(rect);
+        // A centered square, so the cloud stays even even if the label isn't square.
+        float side = Math.Min(area.Width, area.Height);
+        var square = new RectangleF(
+            area.X + ((area.Width - side) / 2f),
+            area.Y + ((area.Height - side) / 2f),
+            side,
+            side);
 
-        // Soft shadow underneath the bubble.
-        using (var shadowPath = CreatePillPath(
-            new RectangleF(rect.X, rect.Y + 2f,
-                rect.Width, rect.Height)))
-        using (var shadowBrush = new SolidBrush(
-            Color.FromArgb(45, 0, 0, 0)))
-        {
-            e.Graphics.FillPath(shadowBrush, shadowPath);
-        }
-
-        // Main bubble gradient.
-        Color topColor = ControlPaint.Light(ChipColor, 0.28f);
-        Color bottomColor = ControlPaint.Dark(ChipColor, 0.08f);
-
+        // One gradient over the whole shape, so the circles blend together.
+        using (var cloud = CreateCloudPath(square))
         using (var gradient = new LinearGradientBrush(
-            rect,
-            topColor,
-            bottomColor,
+            RectangleF.Inflate(square, 1, 1),
+            ControlPaint.Light(ChipColor, 0.28f),
+            ChipColor,
             LinearGradientMode.Vertical))
         {
-            e.Graphics.FillPath(gradient, path);
+            e.Graphics.FillPath(gradient, cloud);
         }
 
-        // Soft glossy highlight in the upper portion.
-        float highlightHeight = rect.Height * 0.48f;
-
-        var highlightRect = new RectangleF(
-            rect.X + 2f,
-            rect.Y + 1f,
-            rect.Width - 4f,
-            highlightHeight
-        );
-
-        using (var highlightPath = CreatePillPath(highlightRect))
-        using (var highlightBrush = new LinearGradientBrush(
-            highlightRect,
-            Color.FromArgb(
-                (int)(CornerHighlight * 255),
-                Color.White),
-            Color.FromArgb(0, Color.White),
-            LinearGradientMode.Vertical))
-        {
-            e.Graphics.FillPath(highlightBrush, highlightPath);
-        }
-
-        // Text.
-        TextRenderer.DrawText(
-            e.Graphics,
-            Text,
-            Font,
-            ClientRectangle,
-            ForeColor,
-            TextFormatFlags.HorizontalCenter |
-            TextFormatFlags.VerticalCenter |
-            TextFormatFlags.SingleLine |
-            TextFormatFlags.EndEllipsis |
-            TextFormatFlags.NoPadding
-        );
+        DrawText(e.Graphics, square);
     }
 
-    private static GraphicsPath CreatePillPath(RectangleF rect)
+    // Draws the text in the middle of the cloud, wrapping and shrinking it to fit.
+    private void DrawText(Graphics g, RectangleF square)
     {
-        var path = new GraphicsPath();
+        var bounds = RectangleF.Inflate(
+            square, -square.Width * 0.14f, -square.Height * 0.24f);
 
-        float radius = rect.Height;
+        if (string.IsNullOrWhiteSpace(Text) || bounds.Width <= 0 || bounds.Height <= 0)
+            return;
 
-        if (rect.Width <= rect.Height)
+        using (var textBrush = new SolidBrush(ForeColor))
+        using (var format = new StringFormat(StringFormatFlags.NoClip)
         {
-            path.AddEllipse(rect);
-            return path;
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center
+        })
+        using (var font = CreateFittingFont(g, bounds.Size, format))
+        {
+            g.DrawString(Text, font, textBrush, bounds, format);
+        }
+    }
+
+    // The theme font, made smaller until the text fits without splitting words.
+    private Font CreateFittingFont(Graphics g, SizeF space, StringFormat format)
+    {
+        string[] words = Text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+
+        for (float scale = 1f; ; scale *= 0.92f)
+        {
+            var font = new Font(Theme.Font.FontFamily, Theme.Font.Size * scale,
+                Theme.Font.Style, Theme.Font.Unit);
+
+            bool wordsFit = words.All(word => g.MeasureString(word, font).Width <= space.Width);
+            float height = g.MeasureString(Text, font, (int)space.Width, format).Height;
+
+            // Stop at 20% of the original size, so the loop always ends.
+            if ((wordsFit && height <= space.Height) || scale < 0.2f)
+                return font;
+
+            font.Dispose();
+        }
+    }
+
+    // Overlapping circles, each offset from the center, that drift gently.
+    private GraphicsPath CreateCloudPath(RectangleF square)
+    {
+        // Winding fill merges overlapping shapes without gaps or inner lines.
+        var path = new GraphicsPath(FillMode.Winding);
+
+        float side = square.Width;
+        float drift = side * Drift;
+        float centerX = square.X + (side / 2f);
+        float centerY = square.Y + (side / 2f);
+        double time = clock.Elapsed.TotalSeconds;
+
+        for (int i = 0; i < Bubbles.Length; i++)
+        {
+            var bubble = Bubbles[i];
+
+            // A different phase per bubble, so they don't move in step.
+            double angle = (time * 1.8) + (i * 1.7);
+
+            AddCircle(
+                path,
+                centerX + (side * bubble.X) + (drift * (float)Math.Cos(angle * 0.7)),
+                centerY + (side * bubble.Y) + (drift * (float)Math.Sin(angle)),
+                side * bubble.R);
         }
 
-        path.AddArc(
-            rect.X, rect.Y,
-            radius, radius,
-            90, 180);
-
-        path.AddArc(
-            rect.Right - radius, rect.Y,
-            radius, radius,
-            270, 180);
-
-        path.CloseFigure();
-
         return path;
+    }
+
+    private static void AddCircle(GraphicsPath path, float x, float y, float radius)
+    {
+        path.AddEllipse(x - radius, y - radius, radius * 2, radius * 2);
     }
 }

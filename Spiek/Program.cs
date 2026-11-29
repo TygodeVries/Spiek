@@ -31,6 +31,9 @@ public class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        Console.WriteLine("Welcome to Spiek!");
+
+
         ProcessOptimizer.DisableBackgroundThrottling();
 
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -55,7 +58,7 @@ public class Program
 
             if (serials == null)
             {
-                MainForm.GetInstance().ErrorAlert("ADB failed to get a list of USB serials.");
+                DialogManager.DIALOG_Error("ADB failed to get a list of USB serials. Is it installed?");
                 return;
             }
 
