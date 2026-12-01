@@ -27,34 +27,34 @@ public class DeviceWindow : Control
         Resize += (s, e) => SyncChilds();
         LocationChanged += (s, e) => SyncChilds();
 
-        ParentChanged += (sender, args) =>
+        ParentChanged += async (sender, args) =>
         {
             if (Parent != null)
             {
                 if (BatteryLabel == null)
                 {
-                    Task<DeviceInfo> info = device.GetDeviceInfo();
-                    info.Wait();
-                    BatteryLabel = new RoundedLabel
+                    var label = new RoundedLabel
                     {
                         Text = "??%",
-                        ChipColor = ColorTranslator.FromHtml(info.Result.HexColor),
+                        ChipColor = Color.Gray,
                         ForeColor = Color.White,
-                        Font = new Font("Segoe UI", 30f),
-                        AutoSize = true,
+                        AutoSize = false,
+                        Size = new Size(160, 160),
                         Visible = false
                     };
 
-                    MainForm.GetInstance().Overlay.AddChip(BatteryLabel, this);
+                    BatteryLabel = label;
+                    MainForm.GetInstance().Overlay.AddChip(label, this);
+
+                    DeviceInfo info = await device.GetDeviceInfo();
+                    label.ChipColor = ColorTranslator.FromHtml(info.HexColor);
+                    label.Invalidate();
                 }
             }
-            else
+            else if (BatteryLabel != null)
             {
-                if (BatteryLabel != null)
-                {
-                    MainForm.GetInstance().Overlay.RemoveChip(BatteryLabel);
-                    BatteryLabel = null; // Optional: reset if it can be re-added later
-                }
+                MainForm.GetInstance().Overlay.RemoveChip(BatteryLabel);
+                BatteryLabel = null;
             }
         };
 
@@ -187,8 +187,6 @@ public class DeviceWindow : Control
 
     private async void Tick(object? sender, EventArgs e)
     {
-        Console.WriteLine($"Wakness: {Device.IsScreenEnabled()}");
-
         if (await Device.IsScreenEnabled())
         {
             if (!Device.IsCasting())
@@ -201,6 +199,7 @@ public class DeviceWindow : Control
         }
 
         UpdateUIElements();
+        await UpdateBatteryLabel();
     }
 
     private void UpdateUIElements()
@@ -209,14 +208,19 @@ public class DeviceWindow : Control
 
         Visible = casting;
 
-        if (BatteryLabel != null)
-        {
-            if (Device.State == DeviceState.Connected)
-            {
-                BatteryLabel.Text = $"{Device.GetBatteryLevel()}%";
-                BatteryLabel.Visible = casting;
-            }
-        }
+        if (BatteryLabel != null && Device.State == DeviceState.Connected)
+            BatteryLabel.Visible = casting;
+    }
+
+    private async Task UpdateBatteryLabel()
+    {
+        if (Device.State != DeviceState.Connected)
+            return;
+
+        int level = await Device.GetBatteryLevel();
+
+        if (BatteryLabel != null && level >= 0)
+            BatteryLabel.Text = $"{level}%";
     }
 
     private void SyncChilds()
@@ -262,7 +266,7 @@ public class DeviceWindow : Control
             if (BatteryLabel != null)
             {
                 BatteryLabel.Location = new Point(
-                    x + 50, y + height - 100);
+                    x + 100, y + height - 200);
             }
 
             Location = new Point(x, y);

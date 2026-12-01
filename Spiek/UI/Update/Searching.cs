@@ -42,9 +42,11 @@ public class Searching : Control
     }
 
 
-    public void OnDeviceAdded(Headset device)
+    public async void OnDeviceAdded(Headset device) => await AddBubble(device);
+
+    private async Task AddBubble(Headset device)
     {
-        DeviceInfo info = device.GetDeviceInfo().Result;
+        DeviceInfo info = await device.GetDeviceInfo();
 
         lock (deviceBubbles)
         {
@@ -57,11 +59,7 @@ public class Searching : Control
                 }
             }
 
-            deviceBubbles.Add(new Bubble()
-            {
-                info = info,
-                device = device
-            });
+            deviceBubbles.Add(new Bubble() { info = info, device = device });
         }
     }
 

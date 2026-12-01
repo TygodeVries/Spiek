@@ -378,11 +378,11 @@ public class MetaQuest : Headset
         if (result == null)
             return -1;
 
-        int level = int.Parse(
-            Regex.Match(result, @"^\s*level:\s*(\d+)", RegexOptions.Multiline).Groups[1].Value
-        );
+        Match match = Regex.Match(result, @"^\s*level:\s*(\d+)", RegexOptions.Multiline);
 
-        return level;
+        return match.Success && int.TryParse(match.Groups[1].Value, out int level)
+            ? level
+            : -1;
     }
 
     public (int x, int y, int width, int height)? GetVideoCrop()
