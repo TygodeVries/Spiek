@@ -11,6 +11,7 @@ namespace Spiek.Utils
         private static readonly string SettingsPath =
             Path.Combine(
                 AppContext.BaseDirectory,
+                "Resources",
                 "settings.json");
 
         public static Settings Instance => _instance.Value;

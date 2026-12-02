@@ -170,6 +170,7 @@ public class Command
 
         string programsPath = Path.Combine(
             AppContext.BaseDirectory,
+            "Resources",
             "programs",
             executable
         );

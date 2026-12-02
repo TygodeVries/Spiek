@@ -207,7 +207,7 @@ public class MetaQuest : Headset
                 Log("Launching scrcpy...");
 
                 (prc, string msg) =
-                    Command.RunGetPrc("programs/scrcpy.exe", args);
+                    Command.RunGetPrc(Path.Combine(AppContext.BaseDirectory, "Resources", "Programs", "scrcpy.exe"), args);
 
                 if (prc == null)
                 {
