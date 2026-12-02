@@ -145,27 +145,9 @@ public class Searching : Control
 
         float uiScale = UiScale;
 
-        // Gradient Background
-        float scale = 1.42f;
-        float ellipseWidth = bounds.Width * scale;
-        float ellipseHeight = bounds.Height * scale;
-        float offsetX = (bounds.Width - ellipseWidth) / 2f;
-        float offsetY = (bounds.Height - ellipseHeight) / 2f;
+        // Solid Background
+        g.Clear(Theme.MainColorDark);
 
-        RectangleF ellipseBounds = new RectangleF(offsetX, offsetY, ellipseWidth, ellipseHeight);
-
-        using (GraphicsPath ellipsePath = new GraphicsPath())
-        {
-            ellipsePath.AddEllipse(ellipseBounds);
-            using (PathGradientBrush radial = new PathGradientBrush(ellipsePath))
-            {
-                radial.CenterPoint = new PointF(bounds.Width / 2f, bounds.Height / 2f);
-                radial.CenterColor = Theme.MainColor;
-                radial.SurroundColors = new[] { Theme.MainColorDark };
-
-                g.FillRectangle(radial, bounds);
-            }
-        }
 
         // Small bubbles
         UpdateSmallBubbles(smallBubbles);
