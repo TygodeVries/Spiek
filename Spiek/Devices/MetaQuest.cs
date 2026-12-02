@@ -156,7 +156,7 @@ public class MetaQuest : Headset
     public (int x, int y, int width, int height)? lastVideoSize;
     private bool isStartingVideoStream = false;
     private readonly object videoStreamThreadLock = new object();
-    public override void StartVideoStream()
+    public async override Task StartVideoStream()
     {
 
         Log("Waiting for stream...");
@@ -230,7 +230,7 @@ public class MetaQuest : Headset
                     childHandle = prc.MainWindowHandle;
 
                     if (childHandle == IntPtr.Zero)
-                        Thread.Sleep(1000);
+                        await Task.Delay(1000);
                 }
 
                 if (childHandle == IntPtr.Zero)

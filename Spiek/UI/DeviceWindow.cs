@@ -190,7 +190,7 @@ public class DeviceWindow : Control
         if (await Device.IsScreenEnabled())
         {
             if (!Device.IsCasting())
-                Device.StartVideoStream();
+                _ = Device.StartVideoStream();
         }
         else
         {

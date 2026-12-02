@@ -56,7 +56,7 @@ namespace Spiek.Devices
             StopVideoStream();
         }
 
-        public override void StartVideoStream()
+        public override async Task StartVideoStream()
         {
             if (IsCasting())
                 return;

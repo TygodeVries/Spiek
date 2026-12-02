@@ -26,7 +26,7 @@ public abstract class Headset
 
     public abstract Task<string> GetDeviceSerial();
     public abstract void Connect();
-    public abstract void StartVideoStream();
+    public abstract Task StartVideoStream();
     public abstract Task<bool> IsScreenEnabled();
     public abstract Task PowerDown();
 
