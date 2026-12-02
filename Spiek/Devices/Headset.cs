@@ -37,8 +37,17 @@ public abstract class Headset
     public void Disconnect()
     {
         Log("Device Disconnected.");
-        SetDeviceState(DeviceState.Disconnected);
-        OnDisconnect?.Invoke();
+        if (State != DeviceState.Disconnected)
+        {
+            SetDeviceState(DeviceState.Disconnected);
+            OnDisconnect?.Invoke();
+        }
+        else
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("[ERR] Device was already disconnected.");
+            Console.ForegroundColor = ConsoleColor.White;
+        }
     }
 
     public abstract Task<int> GetBatteryLevel();
