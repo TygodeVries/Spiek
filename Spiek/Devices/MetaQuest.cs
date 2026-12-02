@@ -158,7 +158,8 @@ public class MetaQuest : Headset
     private readonly object videoStreamThreadLock = new object();
     public override void StartVideoStream()
     {
-        Log("Starting Video Stream.");
+
+        Log("Waiting for stream...");
 
         // Make sure we don't start streaming twice.
         lock (videoStreamThreadLock)
@@ -167,6 +168,8 @@ public class MetaQuest : Headset
 
             isStartingVideoStream = true;
         }
+
+        Log("Starting Video Stream.");
 
         Thread thr = new Thread(async () =>
         {
@@ -227,7 +230,7 @@ public class MetaQuest : Headset
                     childHandle = prc.MainWindowHandle;
 
                     if (childHandle == IntPtr.Zero)
-                        Thread.Sleep(200);
+                        Thread.Sleep(1000);
                 }
 
                 if (childHandle == IntPtr.Zero)
