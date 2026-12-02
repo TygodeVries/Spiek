@@ -146,7 +146,7 @@ public class Searching : Control
         float uiScale = UiScale;
 
         // Solid Background
-        g.Clear(Theme.MainColorDark);
+        g.Clear(Theme.MainColor);
 
         // Small bubbles
         UpdateSmallBubbles(smallBubbles);

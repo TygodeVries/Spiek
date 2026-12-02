@@ -63,7 +63,7 @@ public class Command
 
         try
         {
-            process.Start();
+            await Task.Run(() => process.Start()).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
                                       or InvalidOperationException)

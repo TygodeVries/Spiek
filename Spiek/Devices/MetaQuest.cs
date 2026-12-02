@@ -428,7 +428,7 @@ public class MetaQuest : Headset
 
     public override async Task<bool> IsScreenEnabled()
     {
-        string? result = await SendCommandAsync("shell dumpsys power", false);
+        string? result = await SendCommandAsync("shell \"dumpsys power | grep mWakefulness=; dumpsys battery | grep level:", false);
         if (result == null)
             return false;
 
