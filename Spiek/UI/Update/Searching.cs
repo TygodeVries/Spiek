@@ -148,7 +148,6 @@ public class Searching : Control
         // Solid Background
         g.Clear(Theme.MainColorDark);
 
-
         // Small bubbles
         UpdateSmallBubbles(smallBubbles);
 
