@@ -283,8 +283,12 @@ public class DeviceWindow : Control
         updateTimer?.Dispose();
 
         if (IsCasting())
+        {
+            MetaQuestUtilities.KillAndDispose(castingProcess);
             castingProcess?.Close();
+        }
 
         Visible = false;
+        MainForm.GetInstance().GetForm().Controls.Remove(this);
     }
 }

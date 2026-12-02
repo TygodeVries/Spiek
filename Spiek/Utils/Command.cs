@@ -42,9 +42,13 @@ public class Command
         return (output, true);
     }
 
-    public static async Task<(string Output, bool Success)> RunAsync(string cmd, string args)
+    public static async Task<(string Output, bool Success)> RunAsync(string cmd, string args, TimeSpan? timeout = null)
     {
-        Console.WriteLine($"-> {cmd} {args}");
+        Console.ForegroundColor = ConsoleColor.DarkGray;
+        Console.WriteLine($"[Command] {cmd} {args}");
+        Console.ForegroundColor = ConsoleColor.White;
+
+        TimeSpan limit = timeout ?? TimeSpan.FromSeconds(30);
 
         using var process = new Process();
 
@@ -61,23 +65,39 @@ public class Command
         {
             process.Start();
         }
-        catch (System.ComponentModel.Win32Exception ex)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
+                                      or InvalidOperationException)
         {
-            Console.WriteLine(
-                $"Could not start '{cmd}': {ex.Message}");
-
-            return (
-                $"Could not start '{cmd}': {ex.Message}",
-                false);
+            Console.WriteLine($"Could not start '{cmd}': {ex.Message}");
+            return ($"Could not start '{cmd}': {ex.Message}", false);
         }
 
-        Task<string> outputTask =
-            process.StandardOutput.ReadToEndAsync();
+        using var cts = new CancellationTokenSource(limit);
 
-        Task<string> errorTask =
-            process.StandardError.ReadToEndAsync();
+        Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> errorTask = process.StandardError.ReadToEndAsync();
 
-        await process.WaitForExitAsync();
+        try
+        {
+            await process.WaitForExitAsync(cts.Token);
+
+            await Task.WhenAll(outputTask, errorTask).WaitAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            KillQuietly(process);
+
+            string message = $"Command '{cmd} {args}' timed out after {limit.TotalSeconds:0}s.";
+            Console.WriteLine(message);
+            return (message, false);
+        }
+        catch (Exception ex)
+        {
+            KillQuietly(process);
+
+            Console.WriteLine($"Command '{cmd} {args}' failed unexpectedly: {ex.Message}");
+            return ($"Command failed unexpectedly: {ex.Message}", false);
+        }
 
         string output = await outputTask;
         string error = await errorTask;
@@ -92,6 +112,19 @@ public class Command
         }
 
         return (output, true);
+    }
+
+    private static void KillQuietly(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch
+        {
+            // Already exited, or access denied. Nothing more we can do.
+        }
     }
 
 

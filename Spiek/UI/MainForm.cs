@@ -228,14 +228,18 @@ namespace Spiek.UI
                     {
                         if (quest1.Serial != null && quest2.Serial != null && quest1.Serial == quest2.Serial)
                         {
+                            Console.ForegroundColor = ConsoleColor.Yellow;
                             Console.WriteLine("[WARN] Device already connected (Same Serial)");
+                            Console.ForegroundColor = ConsoleColor.White;
                             return;
                         }
                     }
 
                     if (other.GetUniqueAddress() == vrDevice.GetUniqueAddress())
                     {
+                        Console.ForegroundColor = ConsoleColor.Yellow;
                         Console.WriteLine("[WARN] Device already connected (Same Address)");
+                        Console.ForegroundColor = ConsoleColor.White;
                         if (vrDevice.State == DeviceState.Disconnected)
                             devices.Remove(vrDevice);
                         else

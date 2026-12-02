@@ -163,8 +163,7 @@ public class MetaQuest : Headset
         // Make sure we don't start streaming twice.
         lock (videoStreamThreadLock)
         {
-            if (isStartingVideoStream || cast != null)
-                return;
+            if (isStartingVideoStream || (cast != null && !cast.HasExited)) return;
 
             isStartingVideoStream = true;
         }
@@ -317,6 +316,8 @@ public class MetaQuest : Headset
 
     public override void StopVideoStream()
     {
+        MetaQuestUtilities.KillAndDispose(cast);
+
         cast?.Close();
         cast = null;
 

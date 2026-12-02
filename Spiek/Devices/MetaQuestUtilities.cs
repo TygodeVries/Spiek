@@ -1,11 +1,18 @@
 ﻿using Spiek.UI;
 using Spiek.UI.Update;
 using Spiek.Utils;
+using System.Diagnostics;
 
 namespace Spiek.Devices;
 
 public class MetaQuestUtilities
 {
+    public static void KillAndDispose(Process? p)
+    {
+        try { if (p != null && !p.HasExited) p.Kill(entireProcessTree: true); } catch { }
+        p?.Dispose();
+    }
+
     public static List<string>? GetMetaQuestUsbDevices()
     {
         (string msg, bool success) = Command.Run("adb", $"devices");
