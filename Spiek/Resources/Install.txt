@@ -1,0 +1,4 @@
+﻿To install SPIEK correctly:
+
+Add the firewall rule (via command prompt):
+netsh advfirewall firewall add rule name="Quest Spiek UDP Bridge" dir=in action=allow protocol=UDP localport=
