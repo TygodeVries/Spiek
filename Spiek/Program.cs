@@ -2,9 +2,61 @@
 using Spiek.UI;
 using Spiek.UI.Update;
 using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 public class Program
 {
+    private static void KillProcessOnPort(int port)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "netstat.exe",
+            Arguments = "-ano -p TCP",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true
+        };
+
+        using var netstat = Process.Start(psi);
+        if (netstat == null) return;
+
+        string output = netstat.StandardOutput.ReadToEnd();
+        netstat.WaitForExit();
+
+        int currentPid = Environment.ProcessId;
+        var pids = new HashSet<int>();
+
+        foreach (string line in output.Split('\n'))
+        {
+            if (!line.Contains($":{port} ") || !line.Contains("LISTENING"))
+                continue;
+
+            Match match = Regex.Match(line.Trim(), @"(\d+)\s*$");
+            if (match.Success && int.TryParse(match.Groups[1].Value, out int pid))
+            {
+                if (pid > 0 && pid != currentPid)
+                    pids.Add(pid);
+            }
+        }
+
+        foreach (int pid in pids)
+        {
+            try
+            {
+                using var target = Process.GetProcessById(pid);
+                Console.WriteLine($"[Daf Brush] Killing existing process {target.ProcessName} (PID {pid}) on port {port}");
+                target.Kill(entireProcessTree: true);
+                target.WaitForExit(3000);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Daf Brush] Could not kill PID {pid}: {ex.Message}");
+            }
+        }
+    }
+
     public static bool FirewallRuleExists(string ruleName)
     {
         var psi = new ProcessStartInfo
@@ -28,11 +80,117 @@ public class Program
     public static MetaQuestDiscoverLegacy? QuestDiscoverLegacy;
 
 
+    public static void DeviceLogs()
+    {
+        using Process process = Process.GetCurrentProcess();
+
+        Console.WriteLine("========== DEVICE INFORMATION ==========");
+
+        // General
+        Console.WriteLine("\n--- General ---");
+        Console.WriteLine($"Machine Name:       {Environment.MachineName}");
+        Console.WriteLine($"Username:           {Environment.UserName}");
+        Console.WriteLine($"User Domain:        {Environment.UserDomainName}");
+        Console.WriteLine($"Current Time:       {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
+        Console.WriteLine($"UTC Time:           {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}");
+        Console.WriteLine($"Timezone:           {TimeZoneInfo.Local.DisplayName}");
+        Console.WriteLine($"Culture:            {CultureInfo.CurrentCulture.Name}");
+
+        // Operating System
+        Console.WriteLine("\n--- Operating System ---");
+        Console.WriteLine($"OS:                 {RuntimeInformation.OSDescription}");
+        Console.WriteLine($"OS Architecture:    {RuntimeInformation.OSArchitecture}");
+        Console.WriteLine($"64-bit OS:          {Environment.Is64BitOperatingSystem}");
+
+        // Hardware
+        Console.WriteLine("\n--- Hardware ---");
+        Console.WriteLine($"CPU Cores:          {Environment.ProcessorCount}");
+        Console.WriteLine($"Available RAM:      {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024} MB");
+
+        // .NET Runtime
+        Console.WriteLine("\n--- Runtime ---");
+        Console.WriteLine($".NET Version:       {Environment.Version}");
+        Console.WriteLine($"Framework:          {RuntimeInformation.FrameworkDescription}");
+        Console.WriteLine($"Process Architecture: {RuntimeInformation.ProcessArchitecture}");
+        Console.WriteLine($"64-bit Process:     {Environment.Is64BitProcess}");
+
+        // Process Information
+        Console.WriteLine("\n--- Process ---");
+        Console.WriteLine($"Process ID:         {process.Id}");
+        Console.WriteLine($"Process Name:       {process.ProcessName}");
+        Console.WriteLine($"Start Time:         {process.StartTime:yyyy-MM-dd HH:mm:ss}");
+        Console.WriteLine($"Thread ID:          {Thread.CurrentThread.ManagedThreadId}");
+        Console.WriteLine($"Working Set:        {process.WorkingSet64 / 1024 / 1024} MB");
+        Console.WriteLine($"Private Memory:     {process.PrivateMemorySize64 / 1024 / 1024} MB");
+        Console.WriteLine($"Virtual Memory:     {process.VirtualMemorySize64 / 1024 / 1024} MB");
+        Console.WriteLine($"CPU Time:           {process.TotalProcessorTime}");
+
+        // Application
+        Console.WriteLine("\n--- Application ---");
+        Console.WriteLine($"App Path:           {Environment.ProcessPath}");
+        Console.WriteLine($"Base Directory:     {AppContext.BaseDirectory}");
+        Console.WriteLine($"Current Directory:  {Environment.CurrentDirectory}");
+        Console.WriteLine($"Command Line:       {Environment.CommandLine}");
+
+        // Garbage Collection
+        Console.WriteLine("\n--- Memory / GC ---");
+        Console.WriteLine($"GC Memory:          {GC.GetTotalMemory(false) / 1024 / 1024} MB");
+        Console.WriteLine($"GC Gen 0:           {GC.CollectionCount(0)}");
+        Console.WriteLine($"GC Gen 1:           {GC.CollectionCount(1)}");
+        Console.WriteLine($"GC Gen 2:           {GC.CollectionCount(2)}");
+
+        Console.WriteLine("\n=========================================");
+    }
+
     [STAThread]
     public static void Main(string[] args)
     {
-        Console.WriteLine("Welcome to Spiek!");
+        DeviceLogs();
 
+        Console.WriteLine("[Spiek] Launching VR Dependencies and Tools...");
+        string dafBrush = Path.Combine(AppContext.BaseDirectory, "resources", "programs", "daf-brush.py");
+        if (File.Exists(dafBrush))
+        {
+            Console.WriteLine("[Daf Brush] Found! Starting...");
+            KillProcessOnPort(7777);
+            Thread thr = new Thread(() =>
+            {
+                var start = new ProcessStartInfo
+                {
+                    FileName = "python",
+                    Arguments = $"\"{dafBrush}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+
+                using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+                process.OutputDataReceived += (_, args) =>
+                {
+                    if (args.Data != null)
+                        Console.WriteLine($"[Daf Brush Output] {args.Data}");
+                };
+                process.ErrorDataReceived += (_, args) =>
+                {
+                    if (args.Data != null)
+                        Console.WriteLine($"[Daf Brush Error] {args.Data}");
+                };
+
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                process.WaitForExit();
+            });
+
+            thr.Start();
+        }
+        else
+        {
+            Console.WriteLine("[Daf Brush] Missing, Ignoring.");
+        }
+
+        Console.WriteLine("[Spiek] Welcome to Spiek!");
 
         ProcessOptimizer.DisableBackgroundThrottling();
 
