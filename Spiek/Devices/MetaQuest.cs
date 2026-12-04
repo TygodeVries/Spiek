@@ -150,7 +150,17 @@ public class MetaQuest : Headset
 
         Log("Error caused by: Adb refused by headset.");
 
-        MainForm.GetInstance().searchingBox.ShowError(this, Theme.ErrorCable, "USB Connection Required", "Connect to this device via USB");
+        _ = MainForm.GetInstance().searchingBox.ShowError(this, Theme.ErrorCable, "USB Connection Required", "Connect to this device via USB");
+        _ = DisconnectIn(30);
+    }
+
+    public async Task DisconnectIn(int seconds)
+    {
+        await Task.Delay(seconds * 1000);
+        MainForm.GetInstance().Invoke(() =>
+        {
+            MainForm.GetInstance().RemoveDevice(this);
+        });
     }
 
     public (int x, int y, int width, int height)? lastVideoSize;

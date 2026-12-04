@@ -265,6 +265,14 @@ namespace Spiek.UI
             return form;
         }
 
+        public void RemoveDevice(Headset headset)
+        {
+            lock (devices)
+            {
+                devices.Remove(headset);
+            }
+        }
+
         private void AddDeviceWindow(Headset vrDevice)
         {
 
