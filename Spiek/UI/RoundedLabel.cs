@@ -67,7 +67,10 @@ public class RoundedLabel : Label
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
             timer.Dispose();
+            menu?.Dispose();
+        }
 
         base.Dispose(disposing);
     }
@@ -186,5 +189,28 @@ public class RoundedLabel : Label
     private static void AddCircle(GraphicsPath path, float x, float y, float radius)
     {
         path.AddEllipse(x - radius, y - radius, radius * 2, radius * 2);
+    }
+
+    private BubbleMenu menu;
+
+    public void AddAction(string text, Action action)
+    {
+        menu ??= new BubbleMenu();
+        menu.AddAction(text, action);
+        Cursor = Cursors.Hand; // shows that the label is clickable
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+
+        bool clicked = e.Button is MouseButtons.Left or MouseButtons.Right
+            && ClientRectangle.Contains(e.Location);
+
+        if (clicked && menu != null)
+        {
+            menu.BackColor = ChipColor; // follow the label's current color
+            menu.Show(this, e.Location);
+        }
     }
 }

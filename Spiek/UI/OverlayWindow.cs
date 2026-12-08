@@ -43,12 +43,7 @@
 
         public void AddChip(RoundedLabel chip, DeviceWindow deviceWindow)
         {
-            chip.Click += (sender, args) =>
-            {
-                MainForm.GetInstance().SetSelectedWindow(deviceWindow);
-            };
             Controls.Add(chip);
-
         }
 
         public void RemoveChip(RoundedLabel chip)

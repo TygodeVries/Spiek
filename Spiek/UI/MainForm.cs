@@ -421,6 +421,12 @@ namespace Spiek.UI
                         }
                     }
 
+                    if (SelectedWindow != null)
+                    {
+                        SelectedWindow.Move(0, 0, GetForm().Width, GetForm().Height);
+                        return;
+                    }
+
                     // Aspect ratio (width / height) of each window, 16:9 if not known yet.
                     var aspects = activeWindows.Select(window =>
                     {

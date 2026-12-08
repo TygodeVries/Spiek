@@ -49,6 +49,49 @@ public class DeviceWindow : Control
                     DeviceInfo info = await device.GetDeviceInfo();
                     label.ChipColor = ColorTranslator.FromHtml(info.HexColor);
                     label.Invalidate();
+
+                    BatteryLabel.AddAction("Focus", () =>
+                    {
+                        MainForm.GetInstance().SetSelectedWindow(this);
+                        MainForm.GetInstance().RecalculateLayout();
+                    });
+
+                    BatteryLabel.AddAction("Settings", async () =>
+                    {
+                        Headset? device = MainForm.GetInstance().GetSelectedDevice();
+
+                        if (device == null)
+                        {
+                            MainForm.GetInstance().ErrorNoSelected();
+                            return;
+                        }
+
+                        DeviceInfoSetting deviceInfoSetting = new DeviceInfoSetting(await device.GetDeviceInfo());
+
+                        deviceInfoSetting.OnSave += async () =>
+                        {
+                            string serial = await device.GetDeviceSerial();
+
+                            Settings.Instance.Devices.RemoveAll((o) =>
+                            {
+                                return o.DeviceId == serial;
+                            });
+
+                            Settings.Instance.Devices.Add(deviceInfoSetting.GetInfo());
+                            Settings.Instance.Save();
+
+                            device.Disconnect();
+                        };
+
+                        deviceInfoSetting.Show();
+
+                    });
+
+                    BatteryLabel.AddAction("Shutdown", () =>
+                    {
+                        if (MainForm.GetInstance().AlertConfirm("Are you sure you want to power off this device?"))
+                            device.Shutdown();
+                    });
                 }
             }
             else if (BatteryLabel != null)

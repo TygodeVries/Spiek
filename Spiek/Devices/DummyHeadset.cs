@@ -50,10 +50,12 @@ namespace Spiek.Devices
             return displayEnabled;
         }
 
-        public async override Task PowerDown()
+        public async override Task Shutdown()
         {
             displayEnabled = false;
             StopVideoStream();
+            Disconnect();
+            SetDeviceState(DeviceState.Disconnected);
         }
 
         public override async Task StartVideoStream()

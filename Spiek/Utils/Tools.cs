@@ -12,19 +12,15 @@ namespace Spiek.Utils
             AddOption(toolStrip, "Connect/Meta Quest/Connect via USB", () => MainForm.GetInstance().ManualUsbConnect());
             AddOption(toolStrip, "Connect/Meta Quest/Connect via IP", () => MainForm.GetInstance().ManualIpConnect());
             AddOption(toolStrip, "Connect/Meta Quest/Ping on Network", () => ManualBroadcast());
-            AddOption(toolStrip, "Connect/Debug/Dummy", () => MainForm.GetInstance().AddDummyDevice());
+
+            AddOption(toolStrip, "Actions/Debug/Connect Dummy", () => MainForm.GetInstance().AddDummyDevice());
 
             AddOption(toolStrip, "Actions/Debug/Dialogs/Connect Headset", () => DialogManager.DIALOG_ConnectHeadset());
             AddOption(toolStrip, "Actions/Debug/Dialogs/No Permission", () => DialogManager.DIALOG_NoPermission());
 
             AddOption(toolStrip, "Actions/Debug/Crash/Null Reference", () => throw new NullReferenceException());
 
-
-            AddOption(toolStrip, "Actions/Power/Power-off All Devices", () => PoweroffAll());
-            AddOption(toolStrip, "Actions/Power/Power-off Selected Device", () => PoweroffSelected());
-
             AddOption(toolStrip, "Actions/Spiek/Install", () => MetaQuestUtilities.PatchUsbMetaQuest());
-            AddOption(toolStrip, "Actions/Settings/Change Selected Device Settings", () => ChangeSettings());
 
             AddOption(toolStrip, "Actions/Fix/Restart Casting", () => RestartCast());
             AddOption(toolStrip, "Actions/Fix/Restart Spiek", () => RestartSpiek());
@@ -67,37 +63,6 @@ namespace Spiek.Utils
             {
                 vrDevice.StartVideoStream();
             }
-        }
-
-        private async static Task ChangeSettings()
-        {
-            Headset? device = MainForm.GetInstance().GetSelectedDevice();
-
-            if (device == null)
-            {
-                MainForm.GetInstance().ErrorNoSelected();
-                return;
-            }
-
-            DeviceInfoSetting deviceInfoSetting = new DeviceInfoSetting(await device.GetDeviceInfo());
-
-            deviceInfoSetting.OnSave += async () =>
-            {
-                string serial = await device.GetDeviceSerial();
-
-                Settings.Instance.Devices.RemoveAll((o) =>
-                {
-                    return o.DeviceId == serial;
-                });
-
-                Settings.Instance.Devices.Add(deviceInfoSetting.GetInfo());
-                Settings.Instance.Save();
-
-                device.Disconnect();
-            };
-
-            deviceInfoSetting.Show();
-
         }
 
         private async static Task SculptVrMoveToDropbox()
@@ -149,7 +114,7 @@ namespace Spiek.Utils
             {
                 foreach (Headset device in MainForm.GetInstance().GetDevices())
                 {
-                    device.PowerDown();
+                    device.Shutdown();
                 }
             }
         }
@@ -164,7 +129,7 @@ namespace Spiek.Utils
                 return;
             }
 
-            device.PowerDown();
+            device.Shutdown();
         }
 
         private static void ManualBroadcast()

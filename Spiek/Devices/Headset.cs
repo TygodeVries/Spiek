@@ -1,4 +1,5 @@
-﻿using Spiek.Utils;
+﻿using Spiek.UI;
+using Spiek.Utils;
 using System.Diagnostics;
 
 namespace Spiek.Devices;
@@ -28,7 +29,7 @@ public abstract class Headset
     public abstract void Connect();
     public abstract Task StartVideoStream();
     public abstract Task<bool> IsScreenEnabled();
-    public abstract Task PowerDown();
+    public abstract Task Shutdown();
 
     public event Action? OnDisconnect;
 
@@ -48,6 +49,11 @@ public abstract class Headset
             Console.WriteLine("[ERR] Device was already disconnected.");
             Console.ForegroundColor = ConsoleColor.White;
         }
+
+        MainForm.GetInstance().Invoke(() =>
+        {
+            MainForm.GetInstance().RecalculateLayout();
+        });
     }
 
     public abstract Task<int> GetBatteryLevel();

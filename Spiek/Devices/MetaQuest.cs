@@ -498,8 +498,10 @@ public class MetaQuest : Headset
         return Serial ?? string.Empty;
     }
 
-    public async override Task PowerDown()
+    public async override Task Shutdown()
     {
         _ = SendCommandAsync("shell reboot -p", false);
+        Disconnect();
+        SetDeviceState(DeviceState.Disconnected);
     }
 }
