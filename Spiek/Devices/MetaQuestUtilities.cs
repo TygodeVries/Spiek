@@ -101,8 +101,9 @@ public class MetaQuestUtilities
 
         string apkPath = Path.Combine(
             AppContext.BaseDirectory,
-            "patch",
-            "Spiek.apk"
+            "resources",
+            "programs",
+            "spiek-app.apk"
         );
 
         if (!File.Exists(apkPath))
