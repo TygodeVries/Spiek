@@ -17,6 +17,7 @@ namespace Spiek.Utils
             AddOption(toolStrip, "Actions/Debug/Dialogs/Connect Headset", () => DialogManager.DIALOG_ConnectHeadset());
             AddOption(toolStrip, "Actions/Debug/Dialogs/No Permission", () => DialogManager.DIALOG_NoPermission());
 
+            AddOption(toolStrip, "Actions/Debug/Crash/Null Reference", () => throw new NullReferenceException());
 
 
             AddOption(toolStrip, "Actions/Power/Power-off All Devices", () => PoweroffAll());

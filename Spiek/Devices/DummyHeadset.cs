@@ -62,8 +62,7 @@ namespace Spiek.Devices
                 return;
 
             castingProcess = Process.Start(
-                Application.ExecutablePath,
-                "--dummy"
+                "D:\\Git\\TestApp\\TestApp\\bin\\Debug\\net10.0-windows\\TestApp.exe"
             );
 
             if (castingProcess == null)

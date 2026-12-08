@@ -108,14 +108,14 @@ public class MetaQuestUtilities
 
         if (!File.Exists(apkPath))
         {
-            MainForm.GetInstance().ErrorAlert($"Expected patch apk at {apkPath}, but it does not exist.");
+            MainForm.GetInstance().ErrorAlert($"Expected patch apk at \"{apkPath}\", but it does not exist.");
             return;
         }
 
         string msg;
         bool result;
         // Install the app
-        (msg, result) = questVRDevice.SendCommand($"install -r {apkPath}", 0);
+        (msg, result) = questVRDevice.SendCommand($"install -r \"{apkPath}\"", 0);
         if (!result)
         {
             MainForm.GetInstance().ErrorAlert($"Failed to install apk: {msg}");

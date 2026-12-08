@@ -145,6 +145,69 @@ public class Program
     [STAThread]
     public static void Main(string[] args)
     {
+
+
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+
+        string logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+        Directory.CreateDirectory(logDir); // Safe to call even if the folder already exists
+
+        string logFile = Path.Combine(logDir, $"log_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt");
+        var fileWriter = new StreamWriter(logFile, append: true) { AutoFlush = true };
+
+        Console.SetOut(fileWriter);
+
+        AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
+        {
+            try
+            {
+                Exception ex = (Exception)args.ExceptionObject;
+                string[] crashText = new string[]
+                {
+                    "Sorry, this one is on me.",
+                    "Better fix this!",
+                    "Task failed successfully.",
+                    "I'm not saying it was aliens, but...",
+                    "Everything is fine. Totally fine. *nervous sweating*",
+                    "Houston, we have a problem.",
+                    "Quick, act like nobody saw that!",
+                    "It worked on my machine!",
+                    "I need a coffee break after that one.",
+                    "Something broke. Send help (and snacks).",
+                    "Congratulations, you found a secret feature!",
+                    "My bad. Let's pretend this never happened.",
+                    "Hold on, let me just sweep this under the rug...",
+                    "A wild exception appeared! It's super effective!",
+                    "Look away, I'm hideous!"
+                };
+
+                Console.WriteLine("------ Spiek Crash Report -----");
+                Console.WriteLine("// " + crashText[Random.Shared.Next(0, crashText.Length)]);
+                Console.WriteLine($"[FATAL CRASH] {DateTime.Now}: {ex}");
+
+                DeviceLogs();
+
+                fileWriter?.Flush();
+                fileWriter?.Dispose();
+
+                // Use the full, properly formatted Windows path
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = Path.GetFullPath(logFile),
+                    UseShellExecute = true
+                });
+
+                Application.Exit();
+            }
+            catch (Exception crashEx)
+            {
+                // Fallback popup if something inside the crash handler itself fails
+                MessageBox.Show($"Crash handler failed: {crashEx.Message}\nLog saved to: {logFile}");
+            }
+        };
+
+
+
         DeviceLogs();
 
         Console.WriteLine("[Spiek] Launching VR Dependencies and Tools...");
@@ -265,9 +328,9 @@ public class Program
         {
             Application.Run(new MainForm().GetForm());
         }
-        catch (Exception e)
+        catch
         {
-            Console.WriteLine("Application crashed! " + e);
+
         }
     }
 }
