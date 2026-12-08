@@ -314,9 +314,19 @@ namespace Spiek.UI
 
         public void ResetAndRecover()
         {
-            foreach (Headset device in devices)
+            lock (devices)
             {
-                device.Disconnect();
+                try
+                {
+                    foreach (Headset device in devices)
+                    {
+                        device.Disconnect();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Reset and Recover disconnect broke {ex}");
+                }
             }
 
             devices.Clear();

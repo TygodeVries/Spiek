@@ -28,17 +28,24 @@ namespace Spiek.Devices
         public void Broadcast(string message)
         {
 
-            if (broadcastClient == null)
-                throw new Exception("No broadcast available.");
+            try
+            {
+                if (broadcastClient == null)
+                    throw new Exception("No broadcast available.");
 
-            // Force UFT8
-            byte[] payload = Encoding.UTF8.GetBytes(message);
+                // Force UFT8
+                byte[] payload = Encoding.UTF8.GetBytes(message);
 
-            IPEndPoint endpoint = new IPEndPoint(IPAddress.Broadcast, Port);
+                IPEndPoint endpoint = new IPEndPoint(IPAddress.Broadcast, Port);
 
-            broadcastClient.Send(payload, payload.Length, endpoint);
+                broadcastClient.Send(payload, payload.Length, endpoint);
 
-            Searching.Pulse(Theme.AccentColorGreen);
+                Searching.Pulse(Theme.AccentColorGreen);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[Discovery] An error occured during boardcast discovery: " + ex);
+            }
         }
 
         public event Action<(string ip, string message)>? OnMessage;
@@ -50,15 +57,22 @@ namespace Spiek.Devices
 
             while (true)
             {
-                UdpReceiveResult result = await broadcastClient.ReceiveAsync();
-
-                string message = Encoding.UTF8.GetString(result.Buffer).Trim();
-                string sender = result.RemoteEndPoint.Address.ToString();
-
-                MainForm.GetInstance().Invoke(() =>
+                try
                 {
-                    OnMessage?.Invoke((sender, message));
-                });
+                    UdpReceiveResult result = await broadcastClient.ReceiveAsync();
+
+                    string message = Encoding.UTF8.GetString(result.Buffer).Trim();
+                    string sender = result.RemoteEndPoint.Address.ToString();
+
+                    MainForm.GetInstance().Invoke(() =>
+                    {
+                        OnMessage?.Invoke((sender, message));
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("[Discovery] An error occured during discovery: " + ex);
+                }
             }
 
         }

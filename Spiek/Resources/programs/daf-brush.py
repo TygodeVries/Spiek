@@ -123,7 +123,6 @@ class Relay:
             recipients = [mid for mid in room["members"] if mid != c.id]
             for mid in recipients:
                 self.clients[mid].send(body)
-            self.log(f"player {c.id} broadcast {len(payload)}B in room '{c.room}' to {len(recipients)} players")
         elif target in room["members"]:
             self.clients[target].send(body)
             self.log(f"player {c.id} sent {len(payload)}B in room '{c.room}' to player {target}")

@@ -37,6 +37,20 @@ public class MetaQuest : Headset
     }
 
     /// <summary>
+    /// Pulls the Wi-Fi IP out of the output of `ip route`. Returns null when the headset has none.
+    /// </summary>
+    private static string? ParseWifiIp(string ipRoute)
+    {
+        // Prefer the wlan route; '.' does not match newlines, so this stays within one line.
+        Match match = Regex.Match(ipRoute, @"dev\s+wlan\d*\s.*?src\s+(\d{1,3}(?:\.\d{1,3}){3})");
+
+        if (!match.Success)
+            match = Regex.Match(ipRoute, @"\bsrc\s+(\d{1,3}(?:\.\d{1,3}){3})");
+
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    /// <summary>
     /// Turn this device from a USB-wired connection to a network connection.
     /// </summary>
     /// <exception cref="Exception"></exception>
@@ -56,18 +70,27 @@ public class MetaQuest : Headset
                 Log($"adb could not find the USB connected device {Serial}. Are you sure its still plugged in?");
             }
 
+            if (msg.Contains("unauthorized"))
+            {
+                Log("Accept the USB debugging prompt inside the headset.");
+            }
+
             Log($"Something went wrong connecting to {Serial} device. msg: '{msg}'");
             return false;
         }
 
-        string[] args = msg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        Ip = args[8]; // Set the IP of the device
+        string? ip = ParseWifiIp(msg);
+
+        if (ip == null)
+        {
+            Log("The headset has no Wi-Fi IP address. Is Wi-Fi enabled?");
+            return false;
+        }
 
         const int DEBUG_PORT = 5555;
 
         // Open the android debugging over wifi
         (msg, success) = Command.Run("adb", $"-s {Serial} tcpip {DEBUG_PORT}");
-        Port = DEBUG_PORT;
 
         // Check again incase someone removes the USB half-way
         if (!success)
@@ -80,6 +103,10 @@ public class MetaQuest : Headset
             Log($"Something went wrong connecting to {Serial} device while setting DEBUG_PORT. msg: '{msg}'");
             return false;
         }
+
+        // Only change the address once everything worked.
+        Ip = ip;
+        Port = DEBUG_PORT;
 
         // Wait for connection to finalize.
         Thread.Sleep(500);
@@ -101,7 +128,10 @@ public class MetaQuest : Headset
         if (Ip == null)
         {
             if (!SetupLegacyWirelessFromUsb())
+            {
                 OnConnectingFailed();
+                return;
+            }
         }
 
         // Connect over net
@@ -121,6 +151,7 @@ public class MetaQuest : Headset
         if (TestConnectionState())
         {
             SetDeviceState(DeviceState.Connected);
+            _ = MainForm.GetInstance().searchingBox.ClearError(this);
         }
     }
 
@@ -142,25 +173,31 @@ public class MetaQuest : Headset
         Log("Connecting Failed, running automatic diagnosis...");
         SetDeviceState(DeviceState.Error);
 
-        if (Port == null || Ip == null)
+        if (Port != null && Ip != null)
+        {
+            Log("Error caused by: Adb refused by headset.");
+
+            _ = MainForm.GetInstance().searchingBox.ShowError(this, Theme.ErrorCable, "USB Connection Required", "Connect to this device via USB");
+        }
+        else
         {
             Log($"Error caused by: Missing internet info: {Ip}:{Port}");
-            return;
         }
 
-        Log("Error caused by: Adb refused by headset.");
-
-        _ = MainForm.GetInstance().searchingBox.ShowError(this, Theme.ErrorCable, "USB Connection Required", "Connect to this device via USB");
+        // Always schedule the cleanup, not only in one of the branches.
         _ = DisconnectIn(30);
     }
 
     public async Task DisconnectIn(int seconds)
     {
         await Task.Delay(seconds * 1000);
-        MainForm.GetInstance().Invoke(() =>
-        {
-            MainForm.GetInstance().RemoveDevice(this);
-        });
+
+        // Reconnected, or already cleaned up in the meantime.
+        if (State != DeviceState.Error)
+            return;
+
+        MainForm.GetInstance().RemoveDevice(this);
+        Disconnect();
     }
 
     public (int x, int y, int width, int height)? lastVideoSize;
@@ -339,26 +376,18 @@ public class MetaQuest : Headset
 
     private bool ErrorIfNotConnected(string msg)
     {
-        if (State != DeviceState.Connected)
-        {
-            System.Diagnostics.StackTrace t = new System.Diagnostics.StackTrace();
-            File.WriteAllText("stack.txt", t.ToString());
-            Console.WriteLine("The device has to be connected.");
-            Console.WriteLine(msg);
+        if (State == DeviceState.Connected)
+            return false;
 
-            Disconnect();
-
-            return true;
-        }
-
-
-        return false;
+        // Refuse only. A refused command must not change the device state.
+        Log($"Command refused ({State}): {msg}");
+        return true;
     }
 
     public async Task<string?> SendCommandAsync(string command, bool bypassConnection = false, bool dontDisconnectIfIncorrect = false)
     {
-        if (!bypassConnection)
-            ErrorIfNotConnected("Can not send commands to this device if its not connected.");
+        if (!bypassConnection && ErrorIfNotConnected("Can not send commands to this device if its not connected."))
+            return null;
 
         (string msg, bool success) = await Command.RunAsync("adb", $"-s {GetUniqueAddress()} {command}");
         lastCommandSuccess = success;
@@ -455,14 +484,18 @@ public class MetaQuest : Headset
 
     public async override Task<string> GetDeviceSerial()
     {
-        string? result = await SendCommandAsync("shell getprop ro.serialno", false);
+        // Known from adb or the UDP message: no connection needed, so an auth failure can't blank it.
+        if (!string.IsNullOrWhiteSpace(Serial))
+            return Serial;
+
+        string? result = await SendCommandAsync("shell getprop ro.serialno", bypassConnection: true, dontDisconnectIfIncorrect: true);
+        if (string.IsNullOrWhiteSpace(result))
+            result = await SendCommandAsync("shell getprop ro.boot.serialno", bypassConnection: true, dontDisconnectIfIncorrect: true);
 
         if (!string.IsNullOrWhiteSpace(result))
-            return result.Trim();
+            Serial = result.Trim();
 
-        result = await SendCommandAsync("shell getprop ro.boot.serialno", false);
-
-        return result?.Trim() ?? string.Empty;
+        return Serial ?? string.Empty;
     }
 
     public async override Task PowerDown()

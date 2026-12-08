@@ -258,9 +258,9 @@ public class Program
         {
             Application.Run(new MainForm().GetForm());
         }
-        catch
+        catch (Exception e)
         {
-
+            Console.WriteLine("Application crashed! " + e);
         }
     }
 }
