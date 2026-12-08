@@ -155,32 +155,39 @@ public class Program
             KillProcessOnPort(7777);
             Thread thr = new Thread(() =>
             {
-                var start = new ProcessStartInfo
+                try
                 {
-                    FileName = "python",
-                    Arguments = $"\"{dafBrush}\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
+                    var start = new ProcessStartInfo
+                    {
+                        FileName = "python",
+                        Arguments = $"\"{dafBrush}\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    };
 
-                using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
-                process.OutputDataReceived += (_, args) =>
-                {
-                    if (args.Data != null)
-                        Console.WriteLine($"[Daf Brush Output] {args.Data}");
-                };
-                process.ErrorDataReceived += (_, args) =>
-                {
-                    if (args.Data != null)
-                        Console.WriteLine($"[Daf Brush Error] {args.Data}");
-                };
+                    using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+                    process.OutputDataReceived += (_, args) =>
+                    {
+                        if (args.Data != null)
+                            Console.WriteLine($"[Daf Brush Output] {args.Data}");
+                    };
+                    process.ErrorDataReceived += (_, args) =>
+                    {
+                        if (args.Data != null)
+                            Console.WriteLine($"[Daf Brush Error] {args.Data}");
+                    };
 
-                process.Start();
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-                process.WaitForExit();
+                    process.Start();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    process.WaitForExit();
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"[Daf Brush] could not be started because: {e}");
+                }
             });
 
             thr.Start();
