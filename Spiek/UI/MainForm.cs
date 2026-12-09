@@ -64,38 +64,50 @@ namespace Spiek.UI
 
         public void OnKeyPress(object? sender, KeyEventArgs e)
         {
+            if (e.KeyCode != Keys.F) return;
 
-            if (e.KeyCode == Keys.F)
+            switchingFullscreen = true;
+            form.SuspendLayout();
+            try
             {
                 fullscreen = !fullscreen;
-
                 if (fullscreen)
                 {
-                    // Pick the screen before changing the window.
                     Rectangle screenBounds = Screen.FromControl(form).Bounds;
-
                     previousState = form.WindowState;
-                    form.WindowState = FormWindowState.Normal; // a maximized window won't resize properly
+                    form.WindowState = FormWindowState.Normal;
                     previousBounds = form.Bounds;
 
                     toolStrip.Visible = false;
                     form.FormBorderStyle = FormBorderStyle.None;
-                    form.Bounds = screenBounds; // includes the taskbar area
+                    form.Bounds = screenBounds;
                 }
                 else
                 {
                     form.FormBorderStyle = FormBorderStyle.Sizable;
                     form.Bounds = previousBounds;
-                    form.WindowState = previousState; // maximized again if it was before
+                    form.WindowState = previousState;
                     toolStrip.Visible = true;
                 }
-
-                RecalculateLayout();
-                e.Handled = true;
-                e.SuppressKeyPress = true;
+            }
+            finally
+            {
+                form.ResumeLayout(true);
+                switchingFullscreen = false;
             }
 
+            // Run after the handle has been recreated and messages have settled.
+            form.BeginInvoke(() =>
+            {
+                searchingBox.Visible = true; // let the layout decide below
+                RecalculateLayout();
+            });
+
+            e.Handled = true;
+            e.SuppressKeyPress = true;
         }
+
+        private bool switchingFullscreen = false;
 
         public void Invoke(Action action)
         {
@@ -384,7 +396,7 @@ namespace Spiek.UI
 
         public void RecalculateLayout()
         {
-            if (form.IsDisposed || !form.IsHandleCreated)
+            if (form.IsDisposed || !form.IsHandleCreated || switchingFullscreen)
                 return;
 
             form.Invoke(() =>

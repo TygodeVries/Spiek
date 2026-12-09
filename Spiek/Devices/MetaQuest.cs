@@ -372,6 +372,20 @@ public class MetaQuest : Headset
         cast = null;
 
         Log("Video Stream Stopped");
+
+        _ = RunLater(() =>
+        {
+            MainForm.GetInstance().Invoke(() =>
+            {
+                MainForm.GetInstance().RecalculateLayout();
+            });
+        }, 1000);
+    }
+
+    public async Task RunLater(Action action, int timeInMs)
+    {
+        await Task.Delay(timeInMs);
+        action.Invoke();
     }
 
     private bool ErrorIfNotConnected(string msg)
