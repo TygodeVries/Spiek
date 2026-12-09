@@ -2,6 +2,7 @@
 using Spiek.UI.Update;
 using Spiek.Utils;
 using System.Numerics;
+using System.Runtime.InteropServices;
 namespace Spiek.UI
 {
     public class MainForm
@@ -368,13 +369,50 @@ namespace Spiek.UI
             RecalculateLayout();
         }
 
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool BringWindowToTop(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(
+            IntPtr hWnd,
+            IntPtr hWndInsertAfter,
+            int X, int Y, int cx, int cy,
+            uint uFlags
+        );
+
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+        private const uint SWP_NOACTIVATE = 0x0010;
+
         public void FocusOverlay()
         {
-            if (Overlay != null)
+            if (Overlay == null || Overlay.IsDisposed)
+                return;
+
+            if (Overlay.InvokeRequired)
             {
-                Overlay.BringToFront();
-                Overlay.Focus();
+                Overlay.BeginInvoke(new Action(FocusOverlay));
+                return;
             }
+
+            IntPtr handle = Overlay.Handle;
+
+            Overlay.TopMost = true;
+
+            SetWindowPos(
+                handle,
+                HWND_TOPMOST,
+                0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW
+            );
+
+            BringWindowToTop(handle);
         }
 
 
