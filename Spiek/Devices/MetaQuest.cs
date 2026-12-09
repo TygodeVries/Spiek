@@ -344,6 +344,15 @@ public class MetaQuest : Headset
                 {
                     isStartingVideoStream = false;
                 }
+
+                _ = RunLater(() =>
+                {
+                    MainForm.GetInstance().Invoke(() =>
+                    {
+                        MainForm.GetInstance().RecalculateLayout();
+                        MainForm.GetInstance().FocusOverlay();
+                    });
+                }, 5000);
             }
         });
 
@@ -378,6 +387,7 @@ public class MetaQuest : Headset
             MainForm.GetInstance().Invoke(() =>
             {
                 MainForm.GetInstance().RecalculateLayout();
+                MainForm.GetInstance().FocusOverlay();
             });
         }, 1000);
     }
