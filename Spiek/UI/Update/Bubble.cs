@@ -14,6 +14,7 @@ namespace Spiek.UI.Update
         public bool isFull;
         public bool isLogo;
         public float size;
+        public Color deviceColor = Color.Gray;
 
         // Small bubble animation
         public float speed;

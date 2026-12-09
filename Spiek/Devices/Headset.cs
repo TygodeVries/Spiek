@@ -57,7 +57,7 @@ public abstract class Headset
     }
 
     public abstract Task<int> GetBatteryLevel();
-
+    public Color lastKnownColor;
     public async Task<DeviceInfo> GetDeviceInfo()
     {
         string serial = await GetDeviceSerial();
@@ -77,6 +77,7 @@ public abstract class Headset
             };
         }
 
+        lastKnownColor = ColorTranslator.FromHtml(info.HexColor);
         return info;
     }
 

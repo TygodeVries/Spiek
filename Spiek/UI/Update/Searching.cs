@@ -29,7 +29,8 @@ public class Searching : Control
         {
             deviceBubbles.Add(new Bubble()
             {
-                info = deviceInfo
+                info = deviceInfo,
+                deviceColor = ColorTranslator.FromHtml(deviceInfo.HexColor)
             });
         }
 
@@ -59,7 +60,7 @@ public class Searching : Control
                 }
             }
 
-            deviceBubbles.Add(new Bubble() { info = info, device = device });
+            deviceBubbles.Add(new Bubble() { info = info, device = device, deviceColor = ColorTranslator.FromHtml(info.HexColor) });
         }
     }
 
@@ -192,6 +193,7 @@ public class Searching : Control
                 }
 
                 using var backBrush = new SolidBrush(Theme.MainColor);
+                using var deviceBrush = new SolidBrush(bubble.deviceColor);
                 using var pen = new Pen(color, Math.Max(1f, 3f * uiScale));
 
                 var bubbleCenter = new Point(
@@ -203,6 +205,15 @@ public class Searching : Control
                 g.FillEllipse(backBrush, bubbleRect);
                 g.DrawEllipse(pen, bubbleRect);
                 g.DrawImage(hasError ? bubbleError.image : Theme.Headset, imageRect);
+
+
+                Rectangle indicator = new Rectangle(bubbleCenter, bubbleRect.Size.ToSize());
+                indicator.Width /= 10;
+                indicator.Height /= 10;
+                indicator.X += 40;
+                indicator.Y += 30;
+
+                g.FillEllipse(deviceBrush, indicator);
             }
 
             // Drawn after all bubbles and lines, so nothing covers the text.

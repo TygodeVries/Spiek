@@ -107,31 +107,6 @@ namespace Spiek.Utils
             mainForm.HideLoading();
         }
 
-
-        private static void PoweroffAll()
-        {
-            if (MainForm.GetInstance().AlertConfirm("Are you sure you want to disable all devices?"))
-            {
-                foreach (Headset device in MainForm.GetInstance().GetDevices())
-                {
-                    device.Shutdown();
-                }
-            }
-        }
-
-        private static void PoweroffSelected()
-        {
-            Headset? device = MainForm.GetInstance().GetSelectedDevice();
-
-            if (device == null)
-            {
-                MainForm.GetInstance().ErrorNoSelected();
-                return;
-            }
-
-            device.Shutdown();
-        }
-
         private static void ManualBroadcast()
         {
             Program.questDiscover.Broadcast("SPIEK_PING");
