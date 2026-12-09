@@ -252,7 +252,7 @@ public class Program
                     Console.WriteLine($"[Daf Brush] could not be started because: {e}");
                 }
             });
-
+            thr.Name = "Daf Brush Server";
             thr.Start();
         }
         else

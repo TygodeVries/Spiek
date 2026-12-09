@@ -53,7 +53,6 @@ public class DeviceWindow : Control
                     BatteryLabel.AddAction("Focus", () =>
                     {
                         MainForm.GetInstance().SetSelectedWindow(this);
-                        MainForm.GetInstance().RecalculateLayout();
                     });
 
                     BatteryLabel.AddAction("Settings", async () =>

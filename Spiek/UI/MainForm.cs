@@ -415,9 +415,9 @@ namespace Spiek.UI
                     {
                         window.Visible = true;
 
-                        if (!activeWindows.Contains(window))
+                        if (!activeWindows.Contains(window) || SelectedWindow != null)
                         {
-                            window.Move(0, 0, 0, 0);
+                            window.Move(-100, 0, 0, 0);
                         }
                     }
 
