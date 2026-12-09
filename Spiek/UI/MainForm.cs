@@ -518,6 +518,8 @@ namespace Spiek.UI
 
                     form.Refresh();
                 }
+
+                MainForm.GetInstance().FocusOverlay();
             });
         }
 
