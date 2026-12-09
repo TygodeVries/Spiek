@@ -175,6 +175,8 @@ public class DeviceWindow : Control
             MainForm.GetInstance().RecalculateLayout();
 
             SyncChilds();
+
+            MainForm.GetInstance().FocusOverlay();
         });
     }
 
