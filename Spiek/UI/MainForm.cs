@@ -370,8 +370,11 @@ namespace Spiek.UI
 
         public void FocusOverlay()
         {
-            Overlay.BringToFront();
-            Overlay.Focus();
+            if (Overlay != null)
+            {
+                Overlay.BringToFront();
+                Overlay.Focus();
+            }
         }
 
 
