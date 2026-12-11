@@ -46,12 +46,26 @@ namespace Spiek.Utils
 
                 var json = File.ReadAllText(SettingsPath);
 
+                int index = json.IndexOf('\\');
+
+                if (index >= 0)
+                {
+                    int line = json[..index].Count(c => c == '\n') + 1;
+                    int lastNewLine = json.LastIndexOf('\n', index);
+                    int column = index - lastNewLine;
+
+                    Console.WriteLine(
+                        $"[Spiek] Warning: Possible escape character in settings '\\' at line {line}, column {column}. Use forward slashes instead."
+                    );
+                }
+
                 return JsonSerializer.Deserialize<Settings>(json)
                        ?? new Settings();
             }
             catch (Exception ex)
             {
                 Console.WriteLine("[Spiek] Failed to load Settings.Json in resources/Settings.json because: " + ex);
+                throw new Exception("Failed to load settings.");
             }
         }
 
