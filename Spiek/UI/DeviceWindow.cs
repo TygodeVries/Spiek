@@ -1,5 +1,6 @@
 ﻿
 using Spiek.Devices;
+using Spiek.UI.Update.Files;
 using Spiek.Utils;
 using System.Diagnostics;
 
@@ -90,6 +91,12 @@ public class DeviceWindow : Control
                     {
                         if (MainForm.GetInstance().AlertConfirm("Are you sure you want to power off this device?"))
                             device.Shutdown();
+                    });
+
+                    BatteryLabel.AddAction("Files", () =>
+                    {
+                        FileSyncUI fileBrowser = new FileSyncUI((MetaQuest)device);
+                        fileBrowser.Show();
                     });
                 }
             }

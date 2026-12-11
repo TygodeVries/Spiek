@@ -388,7 +388,6 @@ namespace Spiek.UI
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_SHOWWINDOW = 0x0040;
-        private const uint SWP_NOACTIVATE = 0x0010;
 
         public void FocusOverlay()
         {
