@@ -26,6 +26,11 @@ namespace Spiek.UI.Update.Files
 
         public async Task DownloadFile(string devicePath, string desktopPath)
         {
+            if (!Directory.Exists(desktopPath))
+            {
+                Console.WriteLine($"[Spiek] Downloading File... The Desktop path did not exist, so it was created. {desktopPath}");
+                Directory.CreateDirectory(desktopPath);
+            }
             string? output = await metaQuest.SendCommandAsync($"pull \"{devicePath}\" \"{desktopPath}\"", dontDisconnectIfIncorrect: true);
         }
     }
