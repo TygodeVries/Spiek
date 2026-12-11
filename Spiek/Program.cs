@@ -276,6 +276,7 @@ public class Program
 
         ProcessOptimizer.DisableBackgroundThrottling();
 
+        Console.WriteLine("[Spiek] Setting up UI settings.");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.SetDefaultFont(new Font("Segoe UI", 9f));
         Application.EnableVisualStyles();
@@ -288,6 +289,7 @@ public class Program
             return;
         }
 
+        Console.WriteLine("[Spiek] Loading Font.");
         Theme.LoadFont();
         questDiscover = new MetaQuestDiscover();
         QuestDiscoverLegacy = new MetaQuestDiscoverLegacy();
@@ -311,7 +313,7 @@ public class Program
             }
         };
 
-
+        Console.WriteLine("[Spiek] Starting Legacy Quest Discovery");
         QuestDiscoverLegacy.Start();
 
         questDiscover.OnMessage += (result) =>
@@ -334,6 +336,7 @@ public class Program
             MainForm.GetInstance().AddDevice(questVRDevice);
         };
 
+        Console.WriteLine("[Spiek] Starting Modern Quest Discovery");
         questDiscover.Start();
 
         try
