@@ -1,6 +1,7 @@
 ﻿using Spiek.Devices;
 using Spiek.UI;
 using Spiek.UI.Update;
+using Spiek.Utils;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -152,10 +153,21 @@ public class Program
         string logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
         Directory.CreateDirectory(logDir); // Safe to call even if the folder already exists
 
-        string logFile = Path.Combine(logDir, $"log_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt");
-        var fileWriter = new StreamWriter(logFile, append: true) { AutoFlush = true };
+        string logFile = Path.Combine(
+            logDir,
+            $"log_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt"
+        );
 
-        Console.SetOut(fileWriter);
+        var fileWriter = new StreamWriter(logFile, append: true)
+        {
+            AutoFlush = true
+        };
+
+        var originalOutput = Console.Out;
+
+        var multiWriter = new MultiTextWriter(originalOutput, fileWriter);
+
+        Console.SetOut(multiWriter);
 
         AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
         {
