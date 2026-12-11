@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 
 public class Program
 {
+    private static MainForm _dontDestroyPls;
     private static void KillProcessOnPort(int port)
     {
         var psi = new ProcessStartInfo
@@ -341,7 +342,9 @@ public class Program
 
         try
         {
-            Application.Run(new MainForm().GetForm());
+            _dontDestroyPls = new MainForm();
+            Console.WriteLine("[Spiek] Opening Window...");
+            Application.Run(_dontDestroyPls.GetForm());
         }
         catch
         {
