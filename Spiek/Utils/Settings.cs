@@ -51,9 +51,7 @@ namespace Spiek.Utils
             }
             catch (Exception ex)
             {
-                throw new Exception(
-                    "Failed to load settings.json",
-                    ex);
+                Console.WriteLine("[Spiek] Failed to load Settings.Json in resources/Settings.json because: " + ex);
             }
         }
 
