@@ -342,13 +342,14 @@ public class Program
 
         try
         {
+            Console.WriteLine("[Spiek] Creating Window");
             _dontDestroyPls = new MainForm();
             Console.WriteLine("[Spiek] Opening Window...");
             Application.Run(_dontDestroyPls.GetForm());
         }
-        catch
+        catch (Exception e)
         {
-
+            Console.WriteLine($"[Spiek] Opening Window Error: {e}");
         }
     }
 }
